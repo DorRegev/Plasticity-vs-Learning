@@ -122,8 +122,10 @@ continuing the text as the instruction implies.
 - **Later tokens (prefix matching):** **18.0 is the top head in every condition** (attention 0.93–0.95), followed by
   12.6, 12.7, 18.2 and 20.6. Our top 16 have a median rank of 15–19 in this ranking.
 - **First token (retrieval guided by the instruction or the label):**
-  - The ranking is led by **28.0** (0.46–0.65), a head with high prefix matching but *negative* copying (`08`: OV
-    −0.60), which is not in our top 16. It is followed by 12.4, 20.28, 19.8, 18.3 and 18.2.
+  - In C1 1-shot, C2 and C3 the ranking is led by **28.0** (0.46–0.65), a head with high prefix matching but *negative*
+    copying (`08`: OV −0.60), which is not in our top 16.
+  - In C1 0-shot it is led by 12.4 (0.56) and 20.28 (0.49), with 28.0 third (0.48).
+  - 19.8, 18.3 and 18.2 follow.
   - **18.0 ranks 368–461** in C1 and 44 in C2, so it does *not* read the source copy for the first token. In C3, where
     the first token is also an induction case, it ranks 5.
   - Only 5–9 of the top 16 heads by attention are in our top 16.
@@ -154,6 +156,6 @@ continuing the text as the instruction implies.
   prefix-matching reader, block-12 heads take part, and switching the sets off removes much of the probability.
 - **The first token uses a partly different route.**
   - Switching off the induction sets does lower it (by 0.09–0.15, with random heads at 0), so they contribute.
-  - But the heads that read its source copy are led by 28.0, and 18.0 does not read it at all.
+  - But the heads that read its source copy are led by 28.0, 12.4 and 20.28, and 18.0 does not read it at all.
   - **Suggested next step:** switch off 28.0 and the other first-token readers (12.4, 20.28, 19.8) directly.
 - This is a base model; a chat model could route instructions differently.
