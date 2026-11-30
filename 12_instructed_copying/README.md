@@ -48,6 +48,16 @@ continuing the text as the instruction implies.
 
    Reported: the change in first-token and later-token probability, per condition, paired over prompts, with 95%
    bootstrap intervals, plus the change in accuracy.
+
+   **Added after run 1 (Part 4b):** the first-token readers found in run 1 (28.0, 12.4, 20.28, 19.8) together, 28.0
+   alone, 12.4 alone, and a **random-4** control (one random non-induction head from each of layers 28, 12, 20 and 19;
+   fixed seed). These passes run 16 prompts at a time. In 8-bit, batching changes the rounding slightly, so these sets
+   are compared with a baseline run the same batched way; the difference between the two baselines is printed.
+
+   **Part 4c, direct-path copying:** for 28.0 (and 12.4, 20.28, 19.8, 18.0 and 18.3 for comparison), the head's own
+   output at each answer position is passed through the final norm and the unembedding. This shows whether the head
+   raises or lowers the source token's logit (and the token's rank). Checks: the per-head outputs reproduce the layer's
+   output, and our norm scaling reproduces the model's final norm.
 5. **Summary table** per condition and word type: baseline probability, the change under each switch-off (first /
    later), the emergence layer, and the attention-head overlap.
 
@@ -67,6 +77,8 @@ continuing the text as the instruction implies.
   | Setup | ~10 min |
   | Main pass (lens + attention of all heads, ~1,500 prompts) | ~15 min |
   | 4 switch-off passes | ~15 min |
+  | First-token readers: batched baseline + direct path, 4 batched switch-off passes | ~10 min |
+  | **Rerun after run 1** (everything above loads from Drive) | ~10 min setup + ~10 min (150 corrected C3 prompts) + ~10 min (new sets) |
 
   The notebook measures the time per prompt and prints its own estimate.
 
