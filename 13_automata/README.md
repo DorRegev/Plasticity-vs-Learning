@@ -125,8 +125,9 @@ The notebook checks this list right after setup starts and prints `yes` or `MISS
 if it is missing. Nothing in the list is required: every file can be recomputed. Uploading the first six saves about 10
 minutes and keeps the induction heads identical to the earlier runs.
 
-**2. Create a Kaggle notebook from this one.** File → Import Notebook, then paste the GitHub URL of
-`13_automata/code/automata.ipynb`. Then:
+**2. Create a Kaggle notebook from this one.** In a new Kaggle notebook, choose File → Import Notebook and give it
+`13_automata/code/automata.ipynb`: download the file from GitHub and upload it, or paste its GitHub URL if the dialog
+offers that. Then:
 - **Settings → Accelerator → GPU T4 x2** (not P100) and **Settings → Internet → on** (to download the model);
 - **Add Input →** your dataset;
 - **Add-ons → Secrets →** add `HF_TOKEN` (a Hugging Face token with access to `mistralai/Mistral-7B-v0.3`) and attach
