@@ -155,5 +155,142 @@ you want Colab to find them too.
   - every mapped word is one token, and each test item tokenizes the same alone as after the training stream;
   - our chunk strength correlates with the paper's values (r = 0.97 in the test).
 
-## Results
-To be added after the Colab run.
+## Results (run 1, Kaggle T4)
+- **Files:**
+  - executed notebook: [`code/automata_run1_kaggle_executed.ipynb`](code/automata_run1_kaggle_executed.ipynb);
+  - HTML: [`code/automata_run1_kaggle_executed.html`](code/automata_run1_kaggle_executed.html).
+- **Data:**
+  - Parts 1–2: 20 runs per grammar, 2,746 AGL and 2,878 SRTT grammar-phase positions per run. The six saved files were
+    read from the Kaggle dataset.
+  - Part 3: computed fresh (20 runs, about 4 min).
+- **Not yet in run 1** (added to the notebook afterwards; exact values need a rerun of Parts 1–2, about 1 min after
+  setup):
+  - the chance-corrected learning speed;
+  - the VIFs and the residualized regression;
+  - the side-by-side human table.
+
+  The approximate values below are derived from run 1's printed outputs, as noted.
+
+### Part 1: learning speed
+**As run in run 1 (fraction of the final level, P(k) ÷ final):**
+
+| Grammar | Exposure | to 50% | to 90% | level at k = 0 / 1 / 2 / 5 / 10 | label |
+|---|---|---|---|---|---|
+| AGL | state visits | 1 [0, 3] | 102 [62, 110] | 0.49 / 0.53 / 0.50 / 0.50 / 0.59 | fast, then gradual |
+| AGL | bigram | 2 [1, 3] | 51 [43, 54] | 0.47 / 0.49 / 0.51 / 0.58 / 0.64 | fast, then gradual |
+| AGL | trigram | 1 [0, 1] | 22 [18, 25] | 0.47 / 0.53 / 0.58 / 0.67 / 0.76 | fast, then gradual |
+| SRTT | cycle (state visits) | 3 [3, 3] | 7 [6, 7] | 0.17 / 0.23 / 0.41 / 0.84 / 0.95 | gradual |
+| SRTT | bigram | 3 [3, 3] | 7 [6, 7] | 0.18 / 0.24 / 0.43 / 0.85 / 0.96 | gradual |
+| SRTT | trigram | 3 [3, 3] | 6 [6, 7] | 0.18 / 0.24 / 0.44 / 0.86 / 0.96 | gradual |
+
+**This version ignores chance.** In AGL the grammar words already have about half of their final probability before
+any grammar exposure (k = 0 ≈ 0.49), because the same 5 words filled the random phase. So the "fast" half of the AGL
+label is an artifact.
+
+**Chance-corrected, (P(k) − P_random) ÷ (final − P_random), approximate:** this uses the mean P_random and final level
+of these same 20 streams from `08` Part 1:
+- AGL: P_random 0.193, final 0.392;
+- SRTT: P_random 0.199, final 0.998.
+
+| Grammar | Exposure | corrected level at k = 0 / 1 / 2 / 5 / 10 |
+|---|---|---|
+| AGL | state visits | −0.01 / 0.07 / 0.02 / 0.01 / 0.19 |
+| AGL | bigram | −0.04 / 0.00 / 0.04 / 0.18 / 0.30 |
+| AGL | trigram | −0.04 / 0.08 / 0.18 / 0.34 / 0.53 |
+| SRTT | cycle / bigram / trigram | about −0.03 / 0.05 / 0.28 / 0.81 / 0.95 |
+
+- **AGL is gradual.** After 10 exposures, learning has covered only about 19% (state), 30% (bigram) or 53% (trigram) of
+  its range. Nothing is learned in a step after 1–2 exposures.
+- **SRTT is fast but not step-like.** It is at about 5% after one cycle, about 28% after two, then reaches 50% between
+  cycles 2 and 5 and 90% by about cycle 7. That is a short ramp, as expected from accumulating predictions or from
+  copying that strengthens with repetition, not a one-shot chunk.
+- The exact crossings and labels come from the rerun.
+
+### Part 2: chunk strength vs. grammar probability (AGL; 20 runs, 95% CI over runs)
+| Chunk terms | R² base | R² full | delta R² | runs with delta R² > 0.01 |
+|---|---|---|---|---|
+| raw counts, log(1 + count) | 0.140 [0.112, 0.170] | 0.195 [0.167, 0.222] | **0.055 [0.037, 0.076]** | 17 of 20 |
+| relative frequencies | 0.140 [0.112, 0.170] | 0.206 [0.168, 0.252] | **0.066 [0.044, 0.091]** | 17 of 20 |
+
+Standardized coefficients:
+
+| Chunk terms | grammar probability | log state visits | bigram | trigram |
+|---|---|---|---|---|
+| raw counts | 0.29 [0.25, 0.33] | 0.00 [−0.06, 0.07] | 0.24 [0.18, 0.31] | 0.09 [0.03, 0.14] |
+| relative frequencies | 0.17 [0.13, 0.21] | 0.22 [0.19, 0.25] | 0.13 [0.08, 0.18] | 0.15 [0.10, 0.19] |
+
+- **Chunk strength explains variance beyond the grammar probability and state visits:** delta R² is 0.055–0.066, with
+  CIs excluding 0, in 17 of 20 runs.
+- **Collinearity:** state visits and bigram counts correlate 0.78 (bigram–trigram 0.72). The VIFs, computed from run
+  1's mean correlation matrix (exact per-run values after the rerun), are:
+
+  | Chunk terms | grammar probability | state visits | bigram | trigram |
+  |---|---|---|---|---|
+  | raw counts | 1.2 | 2.8 | 4.6 | 2.4 |
+  | raw counts residualized on state visits | 1.2 | 1.0 | 1.8 | 1.7 |
+  | relative frequencies | 1.3 | 1.0 | 1.2 | 1.5 |
+
+- **Which coefficients are interpretable:**
+  - **delta R² in every version.** It does not depend on how correlated predictors are split. The residualized version
+    has, by construction, the same delta R² as the raw counts.
+  - **the grammar-probability coefficient in every version** (VIF ≤ 1.3).
+  - **not the raw-count coefficients of state visits and bigram counts:** they share most of their variance (VIF up to
+    4.6), and the split between them is arbitrary. State visits get 0.00 in the count model but 0.22 in the
+    relative-frequency model.
+  - **the residualized chunk coefficients** (to be filled in by the rerun): chunk strength beyond exposure to the
+    state.
+  - **the relative-frequency coefficients** (all VIF ≤ 1.5). This is the primary version: bigram 0.13 [0.08, 0.18]
+    and trigram 0.15 [0.10, 0.19] alongside state visits 0.22 [0.19, 0.25].
+  - Note that relative frequencies are themselves prediction-based statistics (an n-gram estimate). Raw counts
+    (familiarity) are the chunking measure.
+
+### Part 3: grammaticality vs. chunk strength (Knowlton & Squire design; 20 runs)
+**Model scores (mean log P per word of each test item after the training stream, 95% CI over runs):**
+- GH −1.31 [−1.40, −1.22]
+- GL −1.53 [−1.66, −1.41]
+- NGH −1.99 [−2.12, −1.88]
+- NGL −2.54 [−2.68, −2.40]
+
+**Human results (Knowlton & Squire 1996, Experiment 1, p. 173).** Endorsement rates in % (Table 3):
+
+| Item type | Controls (n = 18) | Amnesic patients (n = 11) | Model (log P per word) |
+|---|---|---|---|
+| Grammatical, high chunk strength | 64.6 | 61.4 | −1.31 |
+| Grammatical, low chunk strength | 62.5 | 63.7 | −1.53 |
+| Nongrammatical, high chunk strength | 54.9 | 56.8 | −1.99 |
+| Nongrammatical, low chunk strength | 28.1 | 30.7 | −2.54 |
+
+| Effect | Controls | Amnesic patients | Model (95% CI over runs) |
+|---|---|---|---|
+| Grammaticality, G − NG | +22.0 points (63.5 vs. 41.5) | +18.7 points (62.5 vs. 43.8) | +0.85 [0.73, 0.96] log P; 20 of 20 runs |
+| Chunk strength, H − L | +14.4 points (59.7 vs. 45.3) | +11.9 points (59.1 vs. 47.2) | +0.39 [0.31, 0.47]; 20 of 20 runs |
+| Interaction, (NGH − NGL) − (GH − GL) | +24.7 points | +28.4 points | +0.32 [0.19, 0.46]; 17 of 20 runs |
+| Point-biserial effect size, rule / chunk | .50 / .39 | .52 / .27 | (item regression: grammatical 0.81 [0.71, 0.92], chunk strength 0.12 [0.07, 0.17] per SD) |
+
+Quotes (p. 173; group sizes from the degrees of freedom, t(17) and t(10)):
+- "The controls endorsed 63.5% of the grammatical items and 41.5% of the nongrammatical items, t(17) = 5.27, p < .01.
+  The amnesic patients endorsed 62.5% of the grammatical items and 43.8% of the nongrammatical items, t(10) = 3.28,
+  p < .01."
+- "Controls endorsed 59.7% of the high chunk-strength items and 45.3% of the low chunk-strength items,
+  t(17) = 3.10, p < .05; whereas amnesic patients endorsed 59.1% of the high chunk-strength items and 47.2% of the low
+  chunk-strength items, t(10) = 3.84, p < .05"
+- "For the controls, the effect size was .50 for rule adherence and .39 for chunk strength, as calculated by
+  point-biserial correlations. For amnesic patients, the effect size was .52 for rule adherence and .27 for chunk
+  strength."
+- "The ANOVA yielded main effects of grammatical status, F(1, 27) = 34.26 … and chunk strength, F(1, 27) = 16.6 … The
+  significant interaction between grammaticality and chunk strength, F(1, 27) = 17.54 … reflected the fact that chunk
+  strength exerted most of its effect on nongrammatical items."
+
+**The model reproduces the human pattern:** both main effects, and chunk strength mattering mostly for nongrammatical
+items. The units differ (a yes/no endorsement vs. a continuation probability), so only directions and relative sizes
+are compared. As for the humans, grammaticality is the larger effect.
+
+### What it shows
+- **Learning speed:** once chance is accounted for, AGL learning is gradual over tens to hundreds of exposures, and
+  SRTT rises over about 7 cycles. Neither shows the 1–2-exposure step that chunking predicts. This fits
+  prediction-based learning (Conway et al.: "a fundamentally gradual process").
+- **Chunk strength adds to the grammar:** in AGL it explains a further 5–7% of the variance in P(correct), beyond the
+  transition probability and state visits. The relative-frequency version, the interpretable one, gives bigram and
+  trigram terms of 0.13–0.15 SD.
+- **Knowlton & Squire's design:** the model is sensitive to both grammaticality and chunk strength, with the same
+  interaction as human participants, amnesic patients included.
