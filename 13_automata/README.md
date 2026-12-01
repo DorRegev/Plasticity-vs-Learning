@@ -98,9 +98,55 @@ rejects all 16 nongrammatical ones.
 
   Part 3 is saved per run under `MyDrive/plasticity_lens_cache/automata/`.
 
+## Run on Kaggle
+The shared setup cells (from `06`, used by `13` and by notebooks built after it) detect Kaggle (`/kaggle` exists). On
+Kaggle they:
+- read saved results from a Kaggle dataset under `/kaggle/input/`, copied into the working folder (files over 500 MB,
+  such as the tuned lens, are linked instead);
+- write new results to `/kaggle/working/plasticity_lens_cache/`;
+- skip `drive.mount`;
+- take the Hugging Face token from Kaggle Secrets;
+- stop with a message on a P100, where 8-bit loading may not be supported.
+
+**1. Upload these files as a Kaggle dataset.** Keep the folders. Upload either the folder `plasticity_lens_cache` with
+only these files in it, or the two subfolders themselves; both are found.
+
+| File in `MyDrive/plasticity_lens_cache/` | Needed for | If missing |
+|---|---|---|
+| `induction_heads/repeat_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup (induction scores) | recomputed during setup (a few minutes) |
+| `induction_heads/prev_token_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed during setup (downloads Wikipedia text) |
+| `induction_heads/srtt_prefix_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed during setup (a few minutes) |
+| `induction_heads/head_means_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed during setup (downloads Wikipedia text) |
+| `head_specialization/agl_mistral_trained_8bit_baseline_b6639803_n20.pkl` | Parts 1–2 | recomputed by Part 1 (~4 min) |
+| `head_specialization/srtt_mistral_trained_8bit_baseline_b6639803_n20.pkl` | Parts 1–2 | recomputed by Part 1 (~4 min) |
+| `automata/ks1996_*.pkl` | Part 3 | written by this notebook; nothing to upload on the first run |
+
+The notebook checks this list right after setup starts and prints `yes` or `MISSING` for each file, with what happens
+if it is missing. Nothing in the list is required: every file can be recomputed. Uploading the first six saves about 10
+minutes and keeps the induction heads identical to the earlier runs.
+
+**2. Create a Kaggle notebook from this one.** File → Import Notebook, then paste the GitHub URL of
+`13_automata/code/automata.ipynb`. Then:
+- **Settings → Accelerator → GPU T4 x2** (not P100) and **Settings → Internet → on** (to download the model);
+- **Add Input →** your dataset;
+- **Add-ons → Secrets →** add `HF_TOKEN` (a Hugging Face token with access to `mistralai/Mistral-7B-v0.3`) and attach
+  it to this notebook.
+
+If you have several input datasets, you can set `KAGGLE_DATASET` in the first cell to the dataset's folder name; by
+default all inputs are searched.
+
+**3. Run all.** It takes the same time as on Colab. New results are in `/kaggle/working/plasticity_lens_cache/`. To
+keep them, download them from the Output tab (or save the output as a new dataset version), and add them to Drive if
+you want Colab to find them too.
+
 ## Testing before the GPU run
 - The whole notebook ran on CPU with a tiny random Mistral, including every plot and table, and a second time loading
   the saved outputs.
+- **Kaggle, simulated in the container:**
+  - a read-only `/kaggle/input/<dataset>/plasticity_lens_cache/` with the test files, and `/kaggle/working`;
+  - the notebook found the dataset, copied it, printed the file check, read Parts 1–2's outputs from it, and wrote
+    Part 3's results to `/kaggle/working/plasticity_lens_cache/`.
+  - The Kaggle Secrets call and the P100 stop could not be exercised there.
 - **Sanity checks:**
   - one P(correct) per prompt word;
   - the exposure counts are recomputed from scratch using only earlier words;
