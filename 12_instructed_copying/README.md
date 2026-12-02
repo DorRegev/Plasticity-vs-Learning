@@ -144,20 +144,24 @@ or save it as a new dataset version, so a rerun loads everything.
   - the C4 first-token probability for made-up words is near zero;
   - the `08` checks on the OV scores run if those scores must be recomputed.
 
-## Results (run 1, Colab T4)
-- Executed notebook: [`code/instructed_copying_run1_executed.ipynb`](code/instructed_copying_run1_executed.ipynb).
-  HTML: [`code/instructed_copying_run1_executed.html`](code/instructed_copying_run1_executed.html).
-- 1,500 prompts (200 made-up and 100 real words per condition); no prompt was dropped by the tokenization checks.
-
-> **One flaw in run 1 (C3):** the C3 template with the " | " separator ended the prompt right after the last repeated
-> word, without the separator. In the earlier copy that word is followed by " |", not by *w*, so induction correctly
-> predicted " |" (first-token probability 0.002).
-> - **Affected:** C3's **first-token** numbers, whole-word accuracy and first-token emergence layer. These mix the valid
->   space-separated half with the broken half.
-> - **Valid:** C3's later tokens (continued after a teacher-forced first token), and C1, C2 and C4.
-> - **Fixed in the notebook:** the prompt now ends with the separator. Saved results are reused for every unchanged
->   prompt, so a rerun recomputes only those 150 prompts (~10 min after setup). The C3 rows will be updated then.
->   Below, C3 first-token behaviour is given for the valid space-separated template only.
+## Results (runs 1 and 2)
+- **Files:**
+  - **run 2** (Kaggle T4; C3 fixed, first-token reader switch-offs, direct-path copying):
+    [`code/instructed_copying_run2_kaggle_executed.ipynb`](code/instructed_copying_run2_kaggle_executed.ipynb), HTML
+    [`code/instructed_copying_run2_kaggle_executed.html`](code/instructed_copying_run2_kaggle_executed.html);
+  - **run 1** (Colab T4):
+    [`code/instructed_copying_run1_executed.ipynb`](code/instructed_copying_run1_executed.ipynb), HTML
+    [`code/instructed_copying_run1_executed.html`](code/instructed_copying_run1_executed.html).
+- **Prompts:** 1,500 (200 made-up and 100 real words per condition); no prompt was dropped by the tokenization checks.
+- **What run 2 computed:**
+  - it reused run 1's results for the 1,350 unchanged prompts in every pass, and recomputed only the 150 corrected C3
+    prompts;
+  - it ran the four first-token reader sets and their batched baseline (the two baselines differ by a median of 0.005
+    in first-token probability, from 8-bit batching);
+  - its checks of the direct-path computation passed.
+- **C3 fix:** in run 1, the C3 template with the " | " separator ended the prompt without the separator, so induction
+  predicted " |" instead of the word. It is fixed, and **all C3 numbers below are from run 2.** C1, C2 and C4 are
+  identical in both runs.
 
 ### 1. Behaviour (made-up / real words)
 | Condition | P(first token) | first token top-1 | P(later tokens) | whole word correct (greedy) |
@@ -165,33 +169,35 @@ or save it as a new dataset version, so a rerun loads everything.
 | C1 instructed copy, 0-shot | 0.72 / 0.75 | 100% / 100% | 0.97 / 0.98 | 99.5% / 100% |
 | C1 instructed copy, 1-shot | 0.96 / 0.96 | 100% / 100% | 0.99 / 1.00 | 99.5% / 100% |
 | C2 look-up among distractors | 0.15 / 0.13 | 10% / 14% | 0.95 / 0.98 | 10% / 14% |
-| C3 plain repetition (space template) | 0.56 / 0.56 | – | 0.96 / 0.99 | 98% / 96% |
+| C3 plain repetition | 0.60 / 0.63 | 99% / 98% | 0.97 / 0.99 | 98.5% / 98% |
 | C4 word not shown | 0.0001 / 0.00003 | 0% | 0.003 / 0.26 | 0% |
 
-- **Instructed copying works almost perfectly**, even 0-shot.
+- **Instructed copying works almost perfectly**, even 0-shot. Plain repetition (C3) works too: the two C3 templates
+  give 0.56 and 0.64 (made-up words).
 - **The look-up (C2) mostly fails on the first token:** the median rank is 1, so another word is usually preferred.
   Once the first token is given, the rest of the word follows (0.95).
 - **C4 confirms the floor** for made-up words. Real words have a higher later-token baseline (0.26), because a word's
   ending can be completed from lexical knowledge.
 
 ### 2. Where the answer appears (logit lens, full vocabulary)
-- The first token becomes top-1 for most prompts from layer 22–25 in C1 (C2: 24–29). The later tokens become top-1
-  from layer 27–28; half of the final probability is reached at layer 22–28 (first) and 28–30 (later).
-- In AGL/SRTT the renormalized reading jumped at layer 19, and the full-vocabulary probability rose from about layer
-  24. **Instructed copying looks similar to that full-vocabulary picture,** not earlier.
-- The later tokens appear 2–5 layers *after* the first token.
+- **First token:** top-1 for most prompts from layer 22–25 in C1 (C2: 24–29; C3: 29 for made-up words, 24 for real).
+- **Later tokens:** top-1 from layer 27–28.
+- **Half of the final probability:** reached at layer 22–29 for the first token and 28–30 for later tokens.
+- **Comparison with AGL/SRTT:** there the renormalized reading jumped at layer 19, and the full-vocabulary probability
+  rose from about layer 24. **Instructed copying looks similar to that full-vocabulary picture,** not earlier.
 
 ### 3. Attention to the earlier copy (made-up words)
-- **Later tokens (prefix matching):** **18.0 is the top head in every condition** (attention 0.93–0.95), followed by
+- **Later tokens (prefix matching):** **18.0 is the top head in every condition** (attention 0.93–0.96), followed by
   12.6, 12.7, 18.2 and 20.6. Our top 16 have a median rank of 15–19 in this ranking.
-- **First token (retrieval guided by the instruction or the label):**
-  - In C1 1-shot, C2 and C3 the ranking is led by **28.0** (0.46–0.65), a head with high prefix matching but *negative*
-    copying (`08`: OV −0.60), which is not in our top 16.
-  - In C1 0-shot it is led by 12.4 (0.56) and 20.28 (0.49), with 28.0 third (0.48).
-  - 19.8, 18.3 and 18.2 follow.
-  - **18.0 ranks 368–461** in C1 and 44 in C2, so it does *not* read the source copy for the first token. In C3, where
-    the first token is also an induction case, it ranks 5.
-  - Only 5–9 of the top 16 heads by attention are in our top 16.
+- **First token, instructed (C1, C2):**
+  - in C1 1-shot and C2 the ranking is led by **28.0** (0.46–0.65), a head with high prefix matching but *negative*
+    copying (`08`: OV −0.60), which is not in our top 16;
+  - in C1 0-shot it is led by 12.4 (0.56) and 20.28 (0.49), with 28.0 third (0.48);
+  - 19.8, 18.3 and 18.2 follow;
+  - **18.0 ranks 368–461** in C1 and 44 in C2, so it does not read the source copy here.
+- **First token, plain repetition (C3):** an induction case, so the classic heads lead: 18.2 (0.87), 18.0 (0.77), then
+  28.0 (0.63).
+- **Overlap with our top 16:** only 5–9 of the top 16 heads by attention are in our top 16.
 
 ### 4. Switching heads off (change in probability, 95% CI over prompts; made-up words)
 | Condition | top-16, first | top-16, later | random-16, first / later | threshold set (08), first / later | block-18 only, first / later |
@@ -199,26 +205,81 @@ or save it as a new dataset version, so a rerun loads everything.
 | C1 0-shot | −0.15 [−0.16, −0.13] | −0.15 [−0.17, −0.13] | +0.01 / +0.00 | −0.17 / −0.22 | −0.04 / −0.02 |
 | C1 1-shot | −0.09 [−0.11, −0.08] | −0.11 [−0.13, −0.09] | −0.00 / −0.00 | −0.08 / −0.17 | −0.01 / −0.00 |
 | C2 look-up | −0.09 [−0.10, −0.08] | −0.35 [−0.39, −0.32] | −0.00 / +0.01 | −0.07 / −0.40 | −0.03 / −0.04 |
-| C3 repetition | (mixed, see note) | −0.35 [−0.38, −0.32] | +0.00 / +0.00 | (mixed) / −0.39 | (mixed) / −0.04 |
+| C3 repetition | **−0.27 [−0.30, −0.25]** | −0.33 [−0.37, −0.30] | +0.01 / −0.00 | −0.29 / −0.37 | −0.06 / −0.03 |
 | C4 not shown | −0.00 | −0.00 | −0.00 / +0.00 | −0.00 / −0.00 | +0.00 / +0.00 |
 
 - **Random heads do nothing** (|change| ≤ 0.008 everywhere).
-- **The induction sets hurt both tokens:**
-  - top 16: first token −0.09 to −0.15; later tokens of made-up words −0.11 to −0.35;
-  - whole-word accuracy in C1 0-shot drops by 17 points with the top 16 off and by 28.5 points with the threshold set
-    off.
-- **Real words lose much less on the later tokens** (−0.01 to −0.06), consistent with completing a known word from
+- **The induction sets hurt both tokens.**
+  - With the top 16 off, the first token drops by 0.09–0.15 in the instructed conditions, and **by 0.27 (made-up)
+    / 0.40 (real) in plain repetition**, the expected induction positive control.
+  - Later tokens of made-up words drop by 0.11–0.35.
+  - Whole-word accuracy with the top 16 off: −17 points in C1 0-shot, −54 points in C3. With the threshold set off:
+    −28.5 and −56.5 points.
+- **Real words lose much less on the later tokens** (−0.01 to −0.03), consistent with completing a known word from
   lexical knowledge rather than copying.
-- **The 4 block-18 heads alone change little** (at most −0.07). The effect needs the larger sets: redundancy among the
-  heads.
-- **The threshold set,** which adds the block-12 heads 12.6 and 12.4 among others, matches or exceeds the top 16,
-  especially on the later tokens.
+- **The 4 block-18 heads alone change little** (at most −0.11, in C3 real). The effect needs the larger sets:
+  redundancy among the heads.
+
+### 4b. Switching off the first-token readers (run 2; compared with the batched baseline)
+Change in **first-token** probability, 95% CI, made-up / real words:
+
+| Condition | 4 readers (28.0, 12.4, 20.28, 19.8) | 28.0 alone | 12.4 alone | random-4 (same layers) |
+|---|---|---|---|---|
+| C1 0-shot | −0.041 [−0.049, −0.033] / −0.033 | **+0.015 [+0.010, +0.021]** / +0.023 | **−0.053 [−0.058, −0.049]** / −0.052 | −0.004 / −0.002 |
+| C1 1-shot | −0.012 [−0.016, −0.008] / −0.008 | +0.001 / +0.001 | −0.002 / −0.001 | +0.001 / −0.001 |
+| C2 look-up | −0.012 [−0.018, −0.006] / −0.008 | +0.010 [+0.004, +0.015] / +0.010 | −0.001 / −0.001 | −0.008 / −0.004 |
+| C3 repetition | +0.014 [+0.008, +0.020] / +0.028 | +0.018 [+0.012, +0.024] / +0.034 | +0.003 / +0.002 | −0.002 / −0.001 |
+| C4 not shown | −0.000 | −0.000 | −0.000 | −0.000 |
+
+- **Later tokens:** no reader set changes them (|change| ≤ 0.004).
+- **Whole-word accuracy:** changes by at most 4 points.
+- **The four readers together matter only modestly:** −0.04 in C1 0-shot, against −0.15 for the top 16, and −0.01 in
+  C1 1-shot and C2. Random-4 stays within ±0.008.
+- **12.4 accounts for all of it:** alone it lowers the C1 0-shot first token by 0.053, more than the four together.
+  It matters only in 0-shot (1-shot: −0.002).
+- **Switching off 28.0 helps:** the first token *rises* (+0.015 C1 0-shot, +0.010 C2, +0.018 / +0.034 C3).
+
+### 4c. Direct-path copying of the readers (run 2; first token, made-up words)
+Each head's own output at the answer position was passed through the final norm and the unembedding. The table shows
+the change in the source token's logit relative to the mean change, the share of prompts where the head raises the
+token, and the token's median rank among 32,768 tokens (0 = raised most):
+
+| Head | C1 0-shot | C1 1-shot | C2 look-up | C3 repetition |
+|---|---|---|---|---|
+| **28.0** | **−0.09 [−0.10, −0.08]**; raised 14%; rank 32,159 | −0.11; 16%; 32,026 | −0.08; 16%; 31,261 | −0.10; 20%; 30,452 |
+| 12.4 | +0.01; 70%; 9,131 | +0.00; 61%; 10,014 | −0.00; 52%; 14,762 | +0.00; 57%; 14,240 |
+| 20.28 | +0.18; 100%; **24** | +0.14; 100%; **24** | +0.02; 88%; 1,151 | +0.02; 91%; 773 |
+| 19.8 | +0.07; 99%; 201 | +0.11; 98%; 277 | +0.06; 98%; 399 | +0.06; 97%; 568 |
+| 18.3 | +0.06; 100%; **24** | +0.09; 100%; **28** | +0.08; 97%; **57** | +0.08; 100%; **47** |
+| 18.0 | +0.00; 88%; 3,797 | +0.01; 83%; 4,608 | +0.01; 93%; 106 | +0.17; 100%; **10** |
+
+For the later tokens, 18.0 raises the token in 99–100% of positions with a median rank of 6–8. **28.0 lowers it**
+(raised in 20–22%, median rank about 28,000).
+
+- **28.0 is a copy-suppression head:**
+  - it attends to the source copy and its direct output pushes that token's logit *down*: among the lowest of all
+    tokens, in 80–86% of prompts;
+  - this fits its high prefix matching with negative copying (`08`), and the rise in first-token probability when it is
+    switched off.
+- **The first token is written directly by 18.3, 20.28 and 19.8:** the source token is raised in 97–100% of prompts,
+  with a median rank of 24–570.
+  - 18.3 does it in every condition.
+  - 20.28 does it mainly when instructed (rank 24 in C1, about 1,000 otherwise).
+- **12.4 matters causally (0-shot) without copying directly** (median rank about 10,000). Its effect must go through
+  later layers, for example by moving the source position's information to where 18.3, 20.28 or 19.8 read it.
+- **18.0 is the later-token copier** (and the first-token copier only in plain repetition).
 
 ### What it shows
-- **The later tokens of a copied word go through the same induction machinery as AGL/SRTT:** 18.0 is the strongest
-  prefix-matching reader, block-12 heads take part, and switching the sets off removes much of the probability.
-- **The first token uses a partly different route.**
-  - Switching off the induction sets does lower it (by 0.09–0.15, with random heads at 0), so they contribute.
-  - But the heads that read its source copy are led by 28.0, 12.4 and 20.28, and 18.0 does not read it at all.
-  - **Suggested next step:** switch off 28.0 and the other first-token readers (12.4, 20.28, 19.8) directly.
+- **The later tokens of a copied word go through the same induction machinery as AGL/SRTT:**
+  - 18.0 is the strongest prefix-matching reader and direct copier;
+  - block-12 heads take part;
+  - switching the sets off removes much of the probability.
+- **The first token uses a partly different, partly shared route:**
+  - **writers:** heads that copy it directly when the instruction or label points to the source. 18.3 and 19.8 are in
+    our top 16; 20.28 copies mostly under instruction.
+  - **an upstream helper:** 12.4 (needed in 0-shot only).
+  - **a suppressor:** 28.0, which reads the same source but pushes the token down.
+  - **18.0** does not take part in instructed first-token retrieval, only in induction (C3).
+- **Switching off the top 16 lowers the first token by 0.09–0.15 under instruction but by 0.27–0.40 in plain
+  repetition:** induction is the main route only when there is a prefix to match.
 - This is a base model; a chat model could route instructions differently.
