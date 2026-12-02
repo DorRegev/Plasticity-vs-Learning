@@ -82,7 +82,58 @@ continuing the text as the instruction implies.
 
   The notebook measures the time per prompt and prints its own estimate.
 
+## Run on Kaggle
+The notebook uses the shared setup cells that also run `13` on Kaggle. On Kaggle (`/kaggle` exists) they:
+- read saved results from a Kaggle dataset under `/kaggle/input/`;
+- write new results to `/kaggle/working/plasticity_lens_cache/` (no `drive.mount`);
+- take `HF_TOKEN` from Kaggle Secrets (Colab's secrets are never touched on Kaggle; if the secret is missing, the
+  notebook says so and falls back);
+- stop on a P100.
+
+Right after setup starts, the notebook checks the files below and prints **the expected total time**.
+
+**1. Files you can upload** from `MyDrive/plasticity_lens_cache/` to skip recomputation (keep the folders):
+
+| File | Needed for | If missing |
+|---|---|---|
+| `induction_heads/repeat_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed (~4 min) |
+| `induction_heads/prev_token_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed (~3 min; downloads Wikipedia text) |
+| `induction_heads/srtt_prefix_scores_scores_mistral_trained_8bit_c8d03a42.npy` | setup | recomputed (~3 min) |
+| `induction_heads/head_means_scores_mistral_trained_8bit_c8d03a42.npy` | setup; every switch-off (mean ablation) | recomputed (~3 min; downloads Wikipedia text) |
+| `metric_validation/olsson_ov_ov_mistral_trained_8bit.npz` | the `08` threshold set | recomputed (~5 min) |
+| `instructed_copying/copy_mistral_trained_8bit_baseline_70bcbb23_capture.pkl` | run 1 main pass (lens + attention) | recomputed (~28 min) |
+| `instructed_copying/copy_mistral_trained_8bit_top-16_70bcbb23.pkl` | run 1 switch-off | recomputed (~16 min) |
+| `instructed_copying/copy_mistral_trained_8bit_random-16_70bcbb23.pkl` | run 1 switch-off | recomputed (~16 min) |
+| `instructed_copying/copy_mistral_trained_8bit_threshold_set_08_70bcbb23.pkl` | run 1 switch-off | recomputed (~16 min) |
+| `instructed_copying/copy_mistral_trained_8bit_block-18_4_heads_70bcbb23.pkl` | run 1 switch-off | recomputed (~16 min) |
+
+The first four are the same files as for `13`, so the same dataset can serve both. The five run-1 files are reused for
+every prompt that did not change since run 1, so only the 150 corrected C3 prompts are recomputed in them. If a later
+Colab run already wrote per-group files (`instructed_copying/copy_*_C1…_pseudo_*.pkl`) or the batched reader passes
+(`…batched16…`), upload the whole `instructed_copying/` folder; everything then loads.
+
+**Expected time on a Kaggle T4** (based on run 1's measured speeds on a Colab T4):
+
+| What you upload | Total |
+|---|---|
+| nothing | about 2 h (setup ~10 min, OV scores ~5, main pass ~28, 4 switch-offs ~64, batched reader passes ~10) |
+| the 10 files above | about 30 min (setup ~10, the 150 corrected C3 prompts in the 5 run-1 passes ~11, batched reader passes ~10) |
+
+**2. Create the Kaggle notebook:**
+1. In a new Kaggle notebook, choose File → Import Notebook and give it `12_instructed_copying/code/instructed_copying.ipynb`:
+   download it from GitHub and upload it, or paste its GitHub URL if the dialog offers that.
+2. Set **Settings → Accelerator → GPU T4 x2** (not P100) and **Settings → Internet → on**.
+3. **Add Input →** your dataset.
+4. **Add-ons → Secrets →** `HF_TOKEN`, attached to the notebook.
+5. Choose **Run all**.
+
+**3. Keep the new results:** download `/kaggle/working/plasticity_lens_cache/instructed_copying/` from the Output tab,
+or save it as a new dataset version, so a rerun loads everything.
+
 ## Testing before the GPU run
+- **Kaggle version:** rebuilt with the shared Kaggle setup. It was tested on CPU on the normal path and on a simulated
+  Kaggle machine (a read-only `/kaggle/input/<dataset>/plasticity_lens_cache/`; the results were written to
+  `/kaggle/working/`). The file check and the time estimate ran on both.
 - The whole notebook ran on CPU with a tiny random Mistral (4 layers × 4 heads), including every plot and table, and a
   second time loading every pass from the cache.
 - **Built-in sanity checks:**
