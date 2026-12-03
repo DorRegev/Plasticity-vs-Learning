@@ -307,7 +307,8 @@ tested properly? The main findings are:
 part. It runs on Kaggle or Colab with the shared setup of `06`–`13`.
 [Open in Colab](https://colab.research.google.com/github/DorRegev/Plasticity-vs-Learning/blob/main/13_automata/code/automata_phase3.ipynb)
 
-**Status:** built and tested on CPU; not yet run on the GPU (no results yet).
+**Status:** run 1 done on Kaggle (T4, all 13 grammars × 12 runs, about 107 min). See
+[Results (Phase 3, run 1)](#results-phase-3-run-1-kaggle-t4) below.
 
 ### A. Grammar library ([`grammars.md`](grammars.md))
 There are 13 grammars in one spec format: states; exits (symbol, next state, probability); a start state; and how a
@@ -423,3 +424,170 @@ the existing top-16 and random-16 heads.
   - the running counts are recomputed from scratch at random positions.
   - In the tiny random model (near-even attention), the attention-split adaptation curve equals the ideal counter's,
     as it must: even attention reproduces the counts.
+
+### Results (Phase 3, run 1, Kaggle T4)
+- **Files:** [`code/automata_phase3_run1_kaggle_executed.ipynb`](code/automata_phase3_run1_kaggle_executed.ipynb), HTML
+  [`code/automata_phase3_run1_kaggle_executed.html`](code/automata_phase3_run1_kaggle_executed.html).
+- **Data:** 13 grammars × 12 runs = 156 runs, about 41 s each.
+- **Library check on the real model:**
+  - attention capture changes the output by 0;
+  - the library's mean ablation equals the shared `ablate_heads` (difference 0);
+  - the library's prefix-matching scores match `03`'s saved scores (r = 0.994; 15 of the top-16 heads are the same).
+- All values are means over 12 runs with 95% CIs (bootstrap over runs). "top-16" = our induction heads;
+  "random-16" = the random control heads.
+
+#### C1. Learning toward the bound
+Learning score = (P_last − P_random) / (bound − P_random); 1 = the Bayes-optimal bound.
+
+| grammar | bound | P_random | P_last | learning score (full) | learning score (renorm.) |
+|---|---|---|---|---|---|
+| agl | 0.458 | 0.192 | 0.384 | 0.72 [0.69, 0.75] | 0.77 [0.75, 0.79] |
+| agl_unequal | 0.640 | 0.195 | 0.570 | 0.84 [0.78, 0.91] | 0.86 [0.80, 0.93] |
+| agl_swap | 0.663 | 0.196 | 0.594 | 0.85 [0.81, 0.89] | 0.88 [0.83, 0.93] |
+| srtt | 1.000 | 0.192 | 0.998 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| nissen_bullemer | 1.000 | 0.194 | 0.997 | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| asrt | 0.667 | 0.192 | 0.610 | 0.88 [0.86, 0.90] | 0.90 [0.89, 0.92] |
+| reber | 0.572 | 0.158 | 0.544 | 0.93 [0.91, 0.95] | 0.96 [0.94, 0.98] |
+| ks_a | 0.464 | 0.192 | 0.411 | 0.80 [0.77, 0.84] | 0.85 [0.82, 0.88] |
+| alamia_a | 0.496 | 0.194 | 0.452 | 0.86 [0.83, 0.88] | 0.89 [0.86, 0.91] |
+| alamia_b | 0.472 | 0.160 | 0.416 | 0.82 [0.79, 0.84] | 0.85 [0.82, 0.88] |
+| regbench_1 | 0.811 | 0.070 | 0.738 | 0.90 [0.87, 0.93] | 0.92 [0.89, 0.94] |
+| regbench_2 | 0.610 | 0.115 | 0.506 | 0.79 [0.77, 0.81] | 0.82 [0.80, 0.83] |
+| regbench_3 | 0.570 | 0.162 | 0.415 | 0.62 [0.60, 0.64] | 0.65 [0.63, 0.67] |
+
+The model learns every grammar well above chance, and gets 62–100% of the way to the bound. Our AGL grammar (0.72) is
+among the harder ones; only `regbench_3` is clearly harder (0.62).
+
+#### C2. Lens jump
+- **Renormalized lens:** the largest one-layer increase is at **layer 19 [19, 19] in 11 of 13 grammars**.
+  - `agl_unequal`: 31 [19, 31];
+  - `agl_swap`: 19 [19, 30].
+  - The size of the jump is 0.27–0.47 of the learning score.
+- **Full-vocabulary lens:** the jump is later, at layers 24–31, as for our AGL and SRTT before.
+
+#### C3. Top-16 vs. random-16 mean ablation
+
+| grammar | ΔP_last, top-16 | ΔP_last, random-16 | share of learning lost, top-16 (random-16) |
+|---|---|---|---|
+| agl | −0.101 [−0.118, −0.086] | −0.001 | 0.53 [0.45, 0.62] (0.00) |
+| agl_unequal | −0.165 [−0.203, −0.137] | −0.000 | 0.44 [0.37, 0.52] (0.00) |
+| agl_swap | −0.244 [−0.296, −0.193] | −0.001 | 0.61 [0.49, 0.74] (0.00) |
+| srtt | −0.246 [−0.294, −0.209] | −0.000 | 0.31 [0.26, 0.36] (0.00) |
+| nissen_bullemer | −0.222 [−0.259, −0.186] | −0.000 | 0.28 [0.23, 0.32] (0.00) |
+| asrt | −0.199 [−0.217, −0.181] | −0.002 | 0.48 [0.43, 0.52] (0.01) |
+| reber | −0.151 [−0.165, −0.138] | −0.001 | 0.39 [0.35, 0.43] (0.00) |
+| ks_a | −0.112 [−0.126, −0.101] | −0.002 | 0.51 [0.46, 0.57] (0.01) |
+| alamia_a | −0.118 [−0.127, −0.110] | −0.000 | 0.46 [0.42, 0.50] (0.00) |
+| alamia_b | −0.115 [−0.125, −0.104] | −0.001 | 0.45 [0.41, 0.49] (0.00) |
+| regbench_1 | −0.193 [−0.249, −0.145] | −0.001 | 0.30 [0.21, 0.40] (0.00) |
+| regbench_2 | −0.214 [−0.234, −0.196] | −0.000 | 0.55 [0.50, 0.61] (0.00) |
+| regbench_3 | −0.175 [−0.196, −0.156] | −0.005 | 0.69 [0.62, 0.77] (0.02) |
+
+- Switching off the top-16 removes 28–69% of the learning in every grammar. The random-16 remove 0–2%.
+- The paired difference top − random excludes 0 in all 13 grammars.
+- The deterministic sequences lose the smallest share (28–31%): the rest of the model still copies them well.
+
+#### C4. Per-state reading
+
+| grammar | selectivity, top-16 (random-16) | diagonal advantage, top-16 (random-16) | r (a)–(b) within, top-16 (random-16) |
+|---|---|---|---|
+| agl | 1.84 (0.46) | −0.004 (−0.003) | 0.62 (0.25) |
+| agl_unequal | 2.27 (0.47) | −0.004 (−0.005) | 0.50 (0.25) |
+| agl_swap | 1.91 (0.61) | 0.158 (0.159)* | 0.88 (0.81) |
+| srtt | 2.09 (0.39) | 0.902 (0.200) | 0.99 (0.82) |
+| nissen_bullemer | 2.32 (0.37) | 0.905 (0.243) | 1.00 (0.80) |
+| asrt | 6.12 (0.82) | −0.001 (−0.001) | 0.59 (0.39) |
+| reber | 3.85 (0.70) | −0.003 (−0.002) | 0.73 (0.37) |
+| ks_a | 2.29 (0.54) | −0.002 (−0.002) | 0.62 (0.23) |
+| alamia_a | 2.38 (0.51) | −0.001 (−0.008) | 0.63 (0.21) |
+| alamia_b | 4.48 (0.61) | −0.004 (−0.004) | 0.61 (0.28) |
+| regbench_1 | 14.72 (2.16) | −0.025 (−0.021) | 0.69 (0.42) |
+| regbench_2 | 3.55 (0.70) | −0.011 (−0.003) | 0.66 (0.36) |
+| regbench_3 | 4.08 (0.70) | −0.004 (−0.007) | 0.60 (0.30) |
+
+- **Selectivity:** the top-16 read the current state's exits 1.8–14.7 times as much as even attention would. In every
+  grammar this is 3–8 times the random-16 value.
+- **Diagonal advantage:** about 0 in every branching grammar. The heads know which exits the state has, not which one
+  comes next, as in `11` for our AGL. In the deterministic sequences it is about 0.90: there the state fixes the next
+  word, so reading the exits is copying.
+- **\* `agl_swap` (corrected after this run):** run 1 computed the diagonal advantage over the whole grammar phase. In
+  the swap variant the exit probabilities change halfway, so the same value (0.158 vs 0.159) appears for the top-16
+  and the random-16 alike. That value comes from the change over time, not from the heads. `automata_lib.diagonal_advantage`
+  now computes it within each half and averages; this changes nothing for the other grammars. The corrected value
+  appears when the notebook is re-run (`RUN_MODEL = False` re-analyses the saved runs in a few minutes).
+- **Attention follows the output:** in the branching grammars, r (a)–(b) within (state, exit) is 0.50–0.73 for the
+  top-16 vs 0.21–0.42 for the random-16. Attention vs. the counts, r (a)–(c) within, is 0.39–0.54 for the top-16 and
+  0.44–0.68 for the random-16, so it does not separate them. In `agl_swap` all these correlations are high for both
+  groups (0.71–0.88): the swap moves everything at once, so they are not informative there.
+
+#### C5. Counting
+Mean squared error of the model's split against each predictor (lower = better). "Fixed preferences" = the run's own
+mean split per state: a constant fitted to the data, so it is a ceiling for any constant predictor, not a model
+of learning.
+
+| grammar | true probabilities | ideal counter | best recency (window) | fixed preferences |
+|---|---|---|---|---|
+| agl | 0.095 | 0.092 | 0.097 (last 50) | 0.036 |
+| agl_unequal | 0.053 | 0.048 | 0.050 (last 50) | 0.027 |
+| **agl_swap** | 0.071 | **0.180** | **0.066 (last 20)** | 0.148 |
+| reber | 0.105 | 0.108 | 0.109 (last 50) | 0.063 |
+| regbench_1 | 0.152 | 0.141 | 0.140 (last 50) | 0.089 |
+
+(The other grammars, and the same test for the attention split, are in the notebook. They show the same pattern.)
+
+- **Stationary grammars:** true probabilities, the ideal counter and long recency windows all predict the split about
+  equally well. Once enough visits have passed, the counts equal the probabilities, so a stationary grammar cannot tell
+  counting apart from knowing the probabilities. This is why the swap variant was built.
+- **Unequal probabilities:** the output follows the true probabilities. In `agl_unequal`, r (b)–true pooled = 0.88
+  [0.84, 0.91], vs 0.37 in `agl`, where all exits are equally likely.
+- **After the swap:** the fixed preferences and the ideal counter fit badly (0.15 and 0.18); a recency counter over the
+  last 20 visits fits best (0.066).
+
+**Adaptation after the swap** (visits to a state until its split has moved halfway to the new probabilities):
+
+| signal | visits to half [95% CI] | runs that reach half | level after 100 visits |
+|---|---|---|---|
+| model output | **12 [11, 15]** | 12 of 12 | 0.89 |
+| attention split, top-16 | 18 [15, 21] | 12 of 12 | 0.65 |
+| ideal counter | never | 0 of 12 | 0.36 |
+| recency, last 5 | 11 [10, 12] | 12 of 12 | 0.69 |
+| recency, last 10 | 12 [12, 13] | 12 of 12 | 0.82 |
+| recency, last 20 | 17 [16, 18] | 12 of 12 | 0.92 |
+| recency, last 50 | 31 [30, 33] | 12 of 12 | 1.00 |
+
+The model is **not an ideal counter**. It adapts like a counter over its last ~10–20 visits to the state. Its
+attention split adapts too, but more slowly (18 visits) and less fully than the output.
+
+#### C6. Learning speed and chunk strength (Conway add-on on every grammar)
+
+| grammar | state visits: k50 / k90 | bigram: k50 / k90 | trigram: k50 / k90 | chunk ΔR² (residualized) | runs with ΔR² > 0.01 |
+|---|---|---|---|---|---|
+| agl | 31 / 97 | 14 / 49 | 7 / 26 | 0.027 [0.016, 0.041] | 9 of 12 |
+| agl_unequal | 20 / 88 | 27 / 96 | 13 / 43 | 0.075 [0.055, 0.096] | 12 of 12 |
+| agl_swap | 24 / 91 | 27 / 62 | 12 / 50 | 0.083 [0.066, 0.100] | 12 of 12 |
+| srtt | 3 / 8 | 3 / 8 | 3 / 8 | n/a (no branching) | – |
+| nissen_bullemer | 3 / 7 | 3 / 8 | 3 / 7 | n/a (no branching) | – |
+| asrt | 41 / 106 | 18 / 61 | 15 / 21 | 0.015 [0.009, 0.020] | 7 of 12 |
+| reber | 32 / 93 | 13 / 50 | 7 / 33 | 0.014 [0.009, 0.018] | 7 of 12 |
+| ks_a | 33 / 101 | 19 / 55 | 8 / 30 | 0.048 [0.036, 0.061] | 12 of 12 |
+| alamia_a | 37 / 118 | 22 / 56 | 8 / 42 | 0.058 [0.044, 0.072] | 12 of 12 |
+| alamia_b | 25 / 85 | 17 / 45 | 8 / 22 | 0.047 [0.034, 0.062] | 12 of 12 |
+| regbench_1 | 59 / 93 | 29 / 45 | 8 / 42 | 0.069 [0.061, 0.077] | 12 of 12 |
+| regbench_2 | 19 / 137 | 18 / 38 | 6 / 24 | 0.042 [0.032, 0.053] | 12 of 12 |
+| regbench_3 | 37 / 106 | 30 / 71 | 12 / 25 | 0.087 [0.073, 0.102] | 12 of 12 |
+
+- The shape is **gradual in all 13 grammars**; none shows the 1–2-exposure step that chunking predicts.
+- Chunk strength adds a small but consistent 1–9% of variance beyond the grammar in every branching grammar.
+
+#### What Phase 3 shows
+- **The main findings hold beyond our two tasks.** Across 13 grammars from four families:
+  - the model learns each one well toward its bound;
+  - the renormalized lens jump is at layer 19 (11 of 13 grammars);
+  - the top-16 heads carry 28–69% of the learning, the random-16 almost none;
+  - the top-16 read the current state's exits selectively, with no knowledge of which exit comes next (except in the
+    deterministic sequences, where reading the exits is copying);
+  - learning is gradual, and chunk strength adds a little beyond the grammar.
+- **Counting, tested properly:** in stationary grammars counts and probabilities cannot be told apart. The swap
+  variant separates them: the model tracks the change within ~12 visits, like a recency counter over the last ~10–20
+  visits, and unlike an ideal counter of all earlier visits, which does not get halfway in 100 visits.
+- **Open:** the corrected `agl_swap` diagonal advantage (needs a re-analysis of the saved runs, no GPU).

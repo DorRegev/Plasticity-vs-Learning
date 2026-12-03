@@ -1006,16 +1006,21 @@ def label_matrix(spec, prompt, T):
 
 
 def diagonal_advantage(records, name):
-  """Per run: mean over states and exits of [split on e | next = e] - [split on e | next != e]."""
+  """Per run: mean over states and exits of [split on e | next = e] - [split on e | next != e].
+  Computed within each half of the grammar phase separately (records' "half"), so that a change of the exit
+  probabilities halfway (agl_swap) cannot create an advantage by itself; for one-phase grammars this is the plain value."""
   out = []
   for recs in records:
     vals = []
     for r in recs.values():
       a, act = r[f"a:{name}"], r["actual"]
-      for e in range(a.shape[1]):
-        on, off = a[act == e, e], a[act != e, e]
-        if len(on) and len(off):
-          vals.append(np.nanmean(on) - np.nanmean(off))
+      halves = np.asarray(r["half"]) if "half" in r else np.zeros(len(act), int)
+      for h in np.unique(halves):
+        m = halves == h
+        for e in range(a.shape[1]):
+          on, off = a[m & (act == e), e], a[m & (act != e), e]
+          if len(on) and len(off):
+            vals.append(np.nanmean(on) - np.nanmean(off))
     out.append(np.mean(vals) if vals else np.nan)
   return np.array(out)
 
