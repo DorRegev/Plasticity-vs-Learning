@@ -380,6 +380,9 @@ the existing top-16 and random-16 heads.
      ~10 min of setup.
    - **Subset:** set `GRAMMARS_TO_RUN` in the Phase 3 settings cell, e.g. `["agl", "agl_unequal", "agl_swap"]` for
      the counting variants alone. `RUN_MODEL = False` only analyses what is saved.
+   - **Saved summaries:** a grammar's summary is reused only if it was made from the same runs by the same analysis
+     code (`automata_lib.py` and `ANALYSIS_VERSION`); otherwise it is recomputed from the run files. The analysis cell
+     prints which happened for each grammar. `RECOMPUTE_SUMMARIES = True` forces a recompute.
 4. **Keep the output:** download `/kaggle/working/plasticity_lens_cache/automata_phase3/` from the Output tab, or save
    the output as a dataset.
 
@@ -514,7 +517,9 @@ among the harder ones; only `regbench_3` is clearly harder (0.62).
   the swap variant the exit probabilities change halfway, so the same value (0.158 vs 0.159) appears for the top-16
   and the random-16 alike. That value comes from the change over time, not from the heads. `automata_lib.diagonal_advantage`
   now computes it within each half and averages; this changes nothing for the other grammars. The corrected value
-  appears when the notebook is re-run (`RUN_MODEL = False` re-analyses the saved runs in a few minutes).
+  appears when the notebook is re-run with `RUN_MODEL = False`, which re-analyses the saved runs in a few minutes.
+  - A first re-run still showed 0.158: the notebook reused the saved summaries, because their runs were unchanged.
+  - Summaries now also record which analysis code made them, so they are recomputed automatically.
 - **Attention follows the output:** in the branching grammars, r (a)–(b) within (state, exit) is 0.50–0.73 for the
   top-16 vs 0.21–0.42 for the random-16. Attention vs. the counts, r (a)–(c) within, is 0.39–0.54 for the top-16 and
   0.44–0.68 for the random-16, so it does not separate them. In `agl_swap` all these correlations are high for both
