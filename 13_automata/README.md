@@ -429,8 +429,15 @@ the existing top-16 and random-16 heads.
     as it must: even attention reproduces the counts.
 
 ### Results (Phase 3, run 1, Kaggle T4)
-- **Files:** [`code/automata_phase3_run1_kaggle_executed.ipynb`](code/automata_phase3_run1_kaggle_executed.ipynb), HTML
-  [`code/automata_phase3_run1_kaggle_executed.html`](code/automata_phase3_run1_kaggle_executed.html).
+- **Files:**
+  - run 1 (model runs and first analysis):
+    [`code/automata_phase3_run1_kaggle_executed.ipynb`](code/automata_phase3_run1_kaggle_executed.ipynb), HTML
+    [`code/automata_phase3_run1_kaggle_executed.html`](code/automata_phase3_run1_kaggle_executed.html);
+  - re-analysis of the same saved runs (`RUN_MODEL = False`, all 13 summaries recomputed with the within-half diagonal
+    advantage; the numbers below):
+    [`code/automata_phase3_run1_reanalysis_kaggle_executed.ipynb`](code/automata_phase3_run1_reanalysis_kaggle_executed.ipynb),
+    HTML [`code/automata_phase3_run1_reanalysis_kaggle_executed.html`](code/automata_phase3_run1_reanalysis_kaggle_executed.html).
+    Only the `agl_swap` diagonal advantage changed; every other value is identical.
 - **Data:** 13 grammars × 12 runs = 156 runs, about 41 s each.
 - **Library check on the real model:**
   - attention capture changes the output by 0;
@@ -496,7 +503,7 @@ among the harder ones; only `regbench_3` is clearly harder (0.62).
 |---|---|---|---|
 | agl | 1.84 (0.46) | −0.004 (−0.003) | 0.62 (0.25) |
 | agl_unequal | 2.27 (0.47) | −0.004 (−0.005) | 0.50 (0.25) |
-| agl_swap | 1.91 (0.61) | 0.158 (0.159)* | 0.88 (0.81) |
+| agl_swap | 1.91 (0.61) | −0.005 (−0.006)* | 0.88 (0.81) |
 | srtt | 2.09 (0.39) | 0.902 (0.200) | 0.99 (0.82) |
 | nissen_bullemer | 2.32 (0.37) | 0.905 (0.243) | 1.00 (0.80) |
 | asrt | 6.12 (0.82) | −0.001 (−0.001) | 0.59 (0.39) |
@@ -513,13 +520,13 @@ among the harder ones; only `regbench_3` is clearly harder (0.62).
 - **Diagonal advantage:** about 0 in every branching grammar. The heads know which exits the state has, not which one
   comes next, as in `11` for our AGL. In the deterministic sequences it is about 0.90: there the state fixes the next
   word, so reading the exits is copying.
-- **\* `agl_swap` (corrected after this run):** run 1 computed the diagonal advantage over the whole grammar phase. In
-  the swap variant the exit probabilities change halfway, so the same value (0.158 vs 0.159) appears for the top-16
-  and the random-16 alike. That value comes from the change over time, not from the heads. `automata_lib.diagonal_advantage`
-  now computes it within each half and averages; this changes nothing for the other grammars. The corrected value
-  appears when the notebook is re-run with `RUN_MODEL = False`, which re-analyses the saved runs in a few minutes.
-  - A first re-run still showed 0.158: the notebook reused the saved summaries, because their runs were unchanged.
-  - Summaries now also record which analysis code made them, so they are recomputed automatically.
+- **\* `agl_swap` (corrected in the re-analysis):** run 1 computed the diagonal advantage over the whole grammar phase.
+  In the swap variant the exit probabilities change halfway, so the same value (0.158 vs 0.159) appeared for the top-16
+  and the random-16 alike. That value came from the change over time, not from the heads.
+  - `automata_lib.diagonal_advantage` now computes it within each half and averages.
+  - The re-analysis gives −0.005 [−0.012, 0.003] for the top-16 and −0.006 [−0.013, 0.001] for the random-16, so
+    `agl_swap` matches the other branching grammars.
+  - The other grammars have one phase, and their values are unchanged.
 - **Attention follows the output:** in the branching grammars, r (a)–(b) within (state, exit) is 0.50–0.73 for the
   top-16 vs 0.21–0.42 for the random-16. Attention vs. the counts, r (a)–(c) within, is 0.39–0.54 for the top-16 and
   0.44–0.68 for the random-16, so it does not separate them. In `agl_swap` all these correlations are high for both
@@ -595,4 +602,3 @@ attention split adapts too, but more slowly (18 visits) and less fully than the 
 - **Counting, tested properly:** in stationary grammars counts and probabilities cannot be told apart. The swap
   variant separates them: the model tracks the change within ~12 visits, like a recency counter over the last ~10–20
   visits, and unlike an ideal counter of all earlier visits, which does not get halfway in 100 visits.
-- **Open:** the corrected `agl_swap` diagonal advantage (needs a re-analysis of the saved runs, no GPU).
