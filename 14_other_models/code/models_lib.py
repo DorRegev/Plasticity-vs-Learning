@@ -174,7 +174,7 @@ def natural_tokenization_matches(tokenizer, words):
 # 3. Forward passes: capture, lens, ablation
 # =====================================================================================================================
 
-_CAP = {"heads": {}, "callback": None, "rows": None, "base": None}
+_CAP = {"heads": {}, "callback": None, "rows": None, "base": None, "verify": None}
 
 
 def _base_attention(module):
@@ -215,13 +215,18 @@ def _capture_attention(module, query, key, value, attention_mask, scaling=None, 
   for h in heads:
     probs = recompute_probs(query, key, rows, h, n_rep, scale, kwargs.get("softcap"), kwargs.get("sliding_window"))
     _CAP["callback"](layer, h, probs)
+    if _CAP["verify"] is not None:  # same forward pass: probs @ V must reproduce the model's own output of this head
+      z = probs @ value[0, h // n_rep].float().to(probs.device)
+      ref = out[0, rows.to(out.device), h].float().to(probs.device)
+      _CAP["verify"][(layer, h)] = ((z - ref).norm() / ref.norm().clamp_min(1e-12)).item()
     del probs
   return out, weights
 
 
 @contextmanager
-def capture_attention(model, heads, callback, rows=None):
-  """heads: [(layer, head)]; callback(layer, head, probs (len(rows), T) float32)."""
+def capture_attention(model, heads, callback, rows=None, verify=None):
+  """heads: [(layer, head)]; callback(layer, head, probs (len(rows), T) float32). verify: a dict that is filled with
+  (layer, head) -> relative error of probs @ V against the model's own output of that head (same forward pass)."""
   from transformers import AttentionInterface
   AttentionInterface.register("phase4_capture", _capture_attention)
   by_layer = defaultdict(list)
@@ -233,12 +238,12 @@ def capture_attention(model, heads, callback, rows=None):
     AttentionMaskInterface.register("phase4_capture", ALL_MASK_ATTENTION_FUNCTIONS[previous])
   except ImportError:
     pass  # older transformers build the mask without looking up the attention name
-  _CAP.update(heads=dict(by_layer), callback=callback, rows=rows, base=previous)
+  _CAP.update(heads=dict(by_layer), callback=callback, rows=rows, base=previous, verify=verify)
   al.set_attn_impl(model, "phase4_capture")
   try:
     yield
   finally:
-    _CAP.update(heads={}, callback=None, rows=None)
+    _CAP.update(heads={}, callback=None, rows=None, verify=None)
     al.set_attn_impl(model, previous)
 
 

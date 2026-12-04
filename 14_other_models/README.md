@@ -90,7 +90,11 @@ model's list is saved as `other_models/<model>/word_pool_<tag>.json`.
   the input of `o_proj`.
 - **Hook sanity checks** (as in 13), run after loading:
   - the model's output is unchanged with the hooks on;
-  - the captured patterns match the model's own eager attention weights;
+  - each watched head's recomputed output (attention × V) matches the model's own output of that head in the same
+    forward pass (relative error below 0.05; this is the check that stops the run);
+  - the captured patterns are compared with the model's own eager attention weights and printed. In float16 / 8-bit the
+    model's own softmax input is rounded, so single entries of a sharply peaked head can differ by much more than the
+    mean; this comparison is for information only;
   - the logit lens at the last layer matches the model's own output.
 - **Gemma-2:**
   - final-logit soft-capping (tanh(x/30)·30) is applied in the logit lens as well;
