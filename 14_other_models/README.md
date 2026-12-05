@@ -170,6 +170,57 @@ Run one model per session.
 
 If a session runs out of time, the run resumes from the saved passes.
 
+## Results
+
+### Llama-3.1-8B (Kaggle, T4 x2, 8-bit; `code/other_models_llama_kaggle_executed.ipynb` / `.html`)
+Parts 1–6, 12 runs per grammar, the same streams as Phase 3 (longest stream 3,286 tokens). Model loading took 143 s,
+Part 1 about 1 min, and the grammar passes about 46 min (the notebook had estimated 41). Part 7 was not run. Mistral
+numbers are from the saved earlier runs. Intervals are 95% CIs over the 12 runs.
+
+| | Mistral-7B-v0.3 | Llama-3.1-8B |
+|---|---|---|
+| Learning score (renormalized), agl / srtt / agl_swap / reber / N&B / regbench_2 | 0.77 / 1.00 / 0.88 / 0.96 / 1.00 / 0.82 | 0.82 / 1.00 / 0.87 / 0.98 / 1.00 / 0.83 |
+| Renormalized lens, jump layer (relative depth) | 19 (0.59) in every grammar | 16, 25, 32, 25, 23, 32 over the six grammars (relative depth 0.50–1.00) |
+| Heads passing both of 03's thresholds | 8 | 2 |
+| Top-16 heads: median relative depth (range) | 0.69 (0.41–1.00) | 0.75 (0.19–0.97) |
+| Top-16 heads: median OV (Olsson) score | 0.90 | 0.56 (all heads: 0.05) |
+| Share of learning lost, top-16 (random-16), mean over grammars | 0.44 (0.00) | 0.39 (0.03) |
+| Selectivity, top (random) | 2.59 (0.54) | 2.36 (0.54) |
+| Diagonal advantage, deterministic: top (random) | 0.90 (0.22) | 0.93 (0.30) |
+| Diagonal advantage, branching: top (random) | -0.006 (-0.004) | -0.004 (-0.004) |
+| Swap: visits until the output is halfway (attention, top) | 12 (18) | 9 (13) |
+
+What holds:
+- **Learning:** the scores are within about 0.05 of Mistral's in all six grammars, and the same two grammars (srtt,
+  nissen_bullemer) are learned perfectly.
+- **The top heads matter:** switching off the top 16 lowers P(correct) in every grammar, by 0.10–0.22 (paired top − random
+  −0.08 to −0.21, CIs exclude 0), and removes 22–53% of the learning; random layer-matched heads remove 0–10%.
+- **Dose-response:** graded, as in Mistral. Learning score with the top heads off, from none to 0.4%, 0.8%, 1.6% and
+  3.1% of heads: AGL 0.79, 0.67, 0.58, 0.43, 0.22; SRTT 1.00, 1.00, 0.98, 0.75, 0.17. Random heads: AGL 0.78, 0.76, 0.71,
+  0.72; SRTT stays at 1.00. (Mistral from 03, other streams and measure: AGL 0.75, 0.59, 0.50, 0.37; SRTT 1.00, 0.99,
+  0.95, 0.71.)
+- **Per-state reading:** SRTT and Nissen–Bullemer read the exact word (diagonal advantage 0.93, random heads 0.27–0.33);
+  AGL, agl_swap, Reber and regbench_2 read the state's options (diagonal advantage between -0.010 and -0.001, selectivity
+  1.6–3.6 against 0.5–0.8 for random heads).
+- **Swap:** the output reaches halfway after 9 visits [6, 11], like a recency counter over the last 5–10 visits (11 and
+  12), not like the ideal counter, which does not get there. Mistral: 12 [11, 15].
+
+What differs:
+- **The lens jump does not replicate crisply.** Mistral jumps at layer 19 in every grammar; Llama's renormalized jump
+  moves between layer 16 and 32 across grammars (32 of 32 for agl_swap and regbench_2 means no earlier jump), and the
+  jump is smaller (0.13–0.31 against 0.27–0.47). With the full vocabulary the jump is late in both (Llama 25–32,
+  Mistral 24–31). So "the jump sits near 0.59 of the depth" is Mistral-specific here.
+- **The induction heads are weaker.** Only 2 heads pass both thresholds (Mistral 8), the top heads' OV scores are lower,
+  and the top 16 are spread over mid layers (15–16, 20) and late layers (26–30) plus one in layer 5. The ablation effect
+  is still as large as in Mistral, so the top-16 by our ranking are the heads that matter, but they are not clean
+  induction heads by the old thresholds.
+- Random heads are not exactly neutral in Llama: they remove 10% of AGL learning, 6% of agl_swap and 4% of Reber.
+
+The 8-bit model's per-head o_proj sanity check gave a relative error of 3.3e-2 (the sum of separately quantized head
+groups is only close to the full output); the limit for 8-bit models is now 0.15 instead of 0.05.
+
+Qwen2.5-7B and gemma-2-9b are still to be run.
+
 ## Model split over two GPUs
 With `device_map="auto"` the embedding, the layers, the final norm and `lm_head` can sit on different GPUs, and the
 model's outputs are moved to the first GPU. Everything that meets weights from another device moves its tensors
