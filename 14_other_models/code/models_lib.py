@@ -254,13 +254,17 @@ def _null():
 
 def check_last_layer(arch, hidden_last, logits):
   """Decides once whether the last hidden state is already normed (it is in current HF models), by comparing with
-  the model's own logits; returns the max |difference| of the lens on the last layer vs the output."""
-  d_normed = (logits_from_hidden(arch, hidden_last, True) - logits).abs().max().item()
+  the model's own logits; returns the max |difference| of the lens on the last layer vs the output. The hidden state,
+  the lens and the logits may sit on three different GPUs: everything is compared on the logits' device."""
+  def diff(normed):
+    lg = logits_from_hidden(arch, hidden_last, normed)
+    return (lg.to(logits.device) - logits).abs().max().item()
+  d_normed = diff(True)
   if arch.last_hidden_normed is None:
-    d_raw = (logits_from_hidden(arch, hidden_last, False) - logits).abs().max().item()
+    d_raw = diff(False)
     arch.last_hidden_normed = d_normed <= d_raw
     return min(d_normed, d_raw)
-  return d_normed if arch.last_hidden_normed else (logits_from_hidden(arch, hidden_last, False) - logits).abs().max().item()
+  return d_normed if arch.last_hidden_normed else diff(False)
 
 
 def forward_pass(arch, inp, lens=True, watch=(), reader=None, rows=None, ablate=None, means=None, chunk=512):
@@ -414,7 +418,7 @@ def dense_weight(linear, in_features, dtype, device, chunk=1024):
 
 
 @torch.no_grad()
-def olsson_ov_scores(arch, vocab_chunk=4096):
+def olsson_ov_scores(arch, vocab_chunk=4096, layers=None):
   """Olsson et al. (2022) copying score of each head's OV circuit W_U N_f [N_post] W_O W_V N_in W_E: sum of eigenvalues
   / sum of their absolute values (+1 = copies). Computed on the head_dim x head_dim matrix with the same nonzero
   eigenvalues. Norms enter as their weights (Gemma: 1 + w); constant scales do not change the score."""
@@ -426,7 +430,7 @@ def olsson_ov_scores(arch, vocab_chunk=4096):
     M += W_E[s:s + vocab_chunk].to(dev).float().T @ W_U[s:s + vocab_chunk].float()
   g_f = arch.norm_weight(arch.final_norm).to(dev)
   scores = np.zeros((arch.n_layers, arch.n_heads))
-  for l in range(arch.n_layers):
+  for l in (range(arch.n_layers) if layers is None else layers):   # layers: a subset, for the smoke test
     attn = arch.attn(l)
     ldev, ldt = arch.in_norm(l).weight.device, arch.embed.weight.dtype
     W_V = dense_weight(attn.v_proj, d, ldt, ldev).to(dev)

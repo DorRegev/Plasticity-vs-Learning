@@ -141,9 +141,15 @@ Run one model per session.
    - Internet: **on**.
    - Tick `HF_TOKEN` under Secrets.
    - Add the Mistral dataset. From the second model on, also add the dataset with the earlier models' outputs (step 6).
-4. **Settings cell:** set `MODEL = "llama"` (then `"qwen"`, then `"gemma"`). Leave `PARTS = [1, 2, 3, 4, 5, 6]`, and add
-   `7` if there is time.
-5. **Run all.** The notebook does the following:
+4. **Smoke test first.** The settings cell starts with `SMOKE_TEST = True` (the default). Set `MODEL`, then run all:
+   - It loads the model (about 3 minutes), runs every sanity check and one short pass of every part: one grammar
+     (`agl_swap`), one run of 300 words, the lens, the attention reader, the head switch-offs with all four doses,
+     the swap measure and instructed copying. Expect about 5–10 more minutes.
+   - It writes only to `other_models_smoke/`; its numbers mean nothing.
+   - It ends with "SMOKE TEST PASSED". Any error that only appears on the real machine (for example with the model
+     split over two GPUs) shows up here, early.
+5. **The real run:** set `SMOKE_TEST = False`, `MODEL = "llama"` (then `"qwen"`, then `"gemma"`), leave
+   `PARTS = [1, 2, 3, 4, 5, 6]` (add `7` if there is time) and run all. The notebook does the following:
    - prints the hook sanity checks;
    - prints the expected time of each part before anything slow;
    - saves results per model, part and run under `/kaggle/working/plasticity_lens_cache/other_models/<model>/`.
@@ -163,6 +169,20 @@ Run one model per session.
   eager attention), plus about 10–20 minutes for Part 1.
 
 If a session runs out of time, the run resumes from the saved passes.
+
+## Model split over two GPUs
+With `device_map="auto"` the embedding, the layers, the final norm and `lm_head` can sit on different GPUs, and the
+model's outputs are moved to the first GPU. Everything that meets weights from another device moves its tensors
+explicitly: the lens (final norm and unembedding), the per-head outputs through `W_O`, the head means, the attention
+capture and the reader. Results go to the CPU before they are collected.
+
+Two GPUs cannot be tested on a CPU, so `code/virtual_devices.py` simulates them: every tensor carries a virtual device
+("cuda:0" or "cuda:1"), the computation stays on the CPU, and any operation that mixes two devices (or `.numpy()` on a
+tensor that is not on the CPU) raises the error a real machine would. It also places the model as accelerate does.
+`code/test_multidevice.py` runs the library on tiny Mistral, Llama, Qwen and Gemma models under it, with `lm_head` on
+either GPU and the hidden states left in place or moved. The whole notebook was also run under it, in smoke mode and
+in full, for each family. This found the one real bug of the Llama run (the lens check compared logits from two
+devices).
 
 ## Testing done (CPU)
 - **Unit tests of `models_lib.py`** on tiny random Mistral, Llama, Qwen2 and Gemma-2 models, with and without a sliding
