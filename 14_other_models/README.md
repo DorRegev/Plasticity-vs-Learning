@@ -219,7 +219,51 @@ What differs:
 The 8-bit model's per-head o_proj sanity check gave a relative error of 3.3e-2 (the sum of separately quantized head
 groups is only close to the full output); the limit for 8-bit models is now 0.15 instead of 0.05.
 
-Qwen2.5-7B and gemma-2-9b are still to be run.
+### Qwen2.5-7B (Kaggle, T4 x2, 8-bit; `code/other_models_qwen_kaggle_executed.ipynb` / `.html`)
+Same settings as the Llama run (parts 1–6, 12 runs per grammar). Model loading took 149 s, Part 1 about 1 min, and the
+grammar passes about 40 min (estimate 35). Top heads: 12 of 784 (1.5%); dose-response sets 3, 6, 12 and 25 heads.
+
+| | Mistral-7B-v0.3 | Llama-3.1-8B | Qwen2.5-7B |
+|---|---|---|---|
+| Learning score (renorm.), agl / srtt / agl_swap / reber / N&B / regbench_2 | 0.77 / 1.00 / 0.88 / 0.96 / 1.00 / 0.82 | 0.82 / 1.00 / 0.87 / 0.98 / 1.00 / 0.83 | 0.83 / 1.00 / 0.87 / 0.95 / 0.99 / 0.88 |
+| Jump layer (relative depth) | 19 (0.59), all grammars | 16–32, varies | 23 (0.82), all grammars |
+| Heads passing both thresholds | 8 | 2 | 5 |
+| Top heads: median relative depth (range) | 0.69 (0.41–1.00) | 0.75 (0.19–0.97) | 0.82 (0.79–0.96) |
+| Top heads: median OV score | 0.90 | 0.56 | 0.76 |
+| Share of learning lost, top (random) | 0.44 (0.00) | 0.39 (0.03) | 0.32 (0.02) |
+| Selectivity, top (random) | 2.59 (0.54) | 2.36 (0.54) | 3.03 (0.90) |
+| Diagonal advantage, deterministic: top (random) | 0.90 (0.22) | 0.93 (0.30) | 0.96 (0.72) |
+| Diagonal advantage, branching: top (random) | -0.006 (-0.004) | -0.004 (-0.004) | -0.004 (-0.004) |
+| Swap: visits until the output is halfway (attention) | 12 (18) | 9 (13) | 11 (15) |
+
+What holds:
+- **Learning:** within 0.06 of Mistral's in every grammar (srtt and nissen_bullemer are learned perfectly).
+- **The top heads matter:** switching off the top 12 lowers P(correct) by 0.08–0.19 (paired top − random -0.08 to
+  -0.19, all CIs exclude 0) and removes 22–43% of the learning; random layer-matched heads remove 0–5%.
+- **Dose-response:** graded. Learning score with the top heads off, from none to 0.4%, 0.8%, 1.5% and 3.2% of heads:
+  AGL 0.75, 0.67, 0.58, 0.46, 0.37; SRTT 1.00, 0.99, 0.94, 0.77, 0.43. Random heads: AGL 0.75, 0.75, 0.74, 0.69; SRTT stays
+  at 1.00.
+- **Per-state reading:** SRTT and Nissen–Bullemer read the exact word (diagonal advantage 0.96); AGL, agl_swap, Reber and
+  regbench_2 read the state's options (diagonal advantage between -0.010 and -0.001; selectivity 2.2–4.0 against
+  0.8–1.3 for random heads).
+- **Swap:** the output reaches halfway after 11 visits [9, 12], like a recency counter over the last 5–10 visits; the
+  ideal counter does not get there.
+- **The lens jump is crisp**, as in Mistral: layer 23 of 28 in every grammar (CI [23, 23], except agl_swap [1, 28]).
+
+What differs:
+- **The jump is at another relative depth:** 0.82 against Mistral's 0.59. It sits right after the layer that holds the
+  best heads (blocks 22–23 hold 8 of the top 12; in Mistral blocks 18–19 hold the best heads and the jump is at 19).
+  So the jump follows the heads, not a fixed fraction of the depth. (In Llama the top heads are in blocks 15–16 and
+  30, and its jump moves between 16 and 32.) The top heads of all three models lie in the second half of the network.
+- **Random heads carry more of the exact word in Qwen:** the diagonal advantage of random heads in the deterministic
+  grammars is 0.72 (Mistral 0.22–0.24, Llama 0.27–0.33), and random-head selectivity is higher too. The top heads are
+  still better (0.96, selectivity 2.2–4.0), but "the top heads are the ones that read the word" is less specific
+  in Qwen.
+- The model's own float16 eager attention weights contain NaNs for some Qwen heads (the informational comparison in the
+  sanity cell printed `mean nan`), so that comparison now ignores NaNs and reports their count. The check that stops
+  the run (recomputed head output against the model's own, relative error 2.5e-4) is unaffected.
+
+gemma-2-9b is still to be run.
 
 ## Model split over two GPUs
 With `device_map="auto"` the embedding, the layers, the final norm and `lm_head` can sit on different GPUs, and the
