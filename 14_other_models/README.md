@@ -263,7 +263,73 @@ What differs:
   sanity cell printed `mean nan`), so that comparison now ignores NaNs and reports their count. The check that stops
   the run (recomputed head output against the model's own, relative error 2.5e-4) is unaffected.
 
-gemma-2-9b is still to be run.
+### Gemma-2-9B (Kaggle, T4 x2, 8-bit; `code/other_models_gemma_kaggle_executed.ipynb` / `.html`)
+Same settings (parts 1–6, 12 runs per grammar). Model loading took 343 s, Part 1 about 1.5 min, and the grammar passes
+about 66 min (estimate 59; a main pass takes 28 s here against 11–12 s in the 7–8B models). Top heads: 11 of 672 (1.6%);
+dose-response sets 3, 5, 11 and 21 heads. Gemma-2 specifics, all checked: the final soft-cap is applied in the lens (the
+lens on the last layer matches the model's output to 1.8e-2), the attention soft-cap is passed to the recomputation, and
+the sliding window (4,096 tokens on 21 of 42 layers) never cut a stream (longest 3,286 tokens).
+
+What holds:
+- **The top heads matter in the branching grammars:** switching off the top 11 lowers P(correct) by 0.07–0.17 in agl,
+  agl_swap, reber and regbench_2 (paired top − random -0.07 to -0.15, CIs exclude 0), removing 36–47% of the learning;
+  random heads remove -3 to 5%.
+- **Per-state reading:** SRTT and Nissen–Bullemer read the exact word (diagonal advantage 0.87 and 0.86, random heads
+  0.30 and 0.37); AGL, agl_swap, Reber and regbench_2 read the state's options (diagonal advantage between -0.010 and
+  -0.001; selectivity 2.0–4.3 against 0.5–0.8 for random heads).
+- **Swap:** the output moves halfway after 15 visits [12, 19], within the range of a recency counter over the last 10–20
+  visits (12 and 17), and the ideal counter does not get there.
+- **The lens jump is at 29 of 42 (0.69)** in five of six grammars, right after block 28, which holds 3 of the 11 top heads
+  including ranks 1 and 2 (the same "jump follows the best heads" pattern as in Mistral and Qwen). In agl_swap the point
+  estimate is layer 1 (CI [1, 29]); the other CIs are wide on the upper side (29 [29, 33] to 29 [29, 41]).
+
+What differs:
+- **Weaker learning of the branching grammars:** renormalized learning scores 0.62 / 1.00 / 0.79 / 0.95 / 1.00 / 0.77
+  (agl / srtt / agl_swap / reber / N&B / regbench_2), against Mistral 0.77 / 1.00 / 0.88 / 0.96 / 1.00 / 0.82.
+- **The deterministic grammars barely depend on the top heads:** switching them off removes 5% of the SRTT and
+  Nissen–Bullemer learning (Mistral 31% and 28%, Llama 26% and 22%, Qwen 23% and 22%). SRTT's dose-response is flat until
+  the largest dose: 1.00, 0.99, 0.99, 0.94, 0.76 for none, 0.4%, 0.7%, 1.6% and 3.1%.
+- **AGL's dose-response is not graded:** 0.61 with no heads off, 0.42 with the top 3 off (0.4%), then 0.44, 0.36 and
+  0.44 with 5, 11 and 21 off. The first three heads (28.2, 28.6, 31.15) carry most of the effect; more heads do not
+  remove more. Random heads leave AGL at 0.59–0.65.
+- **Slower adaptation after the swap, and the attention is not later than the output:** the output reaches halfway after
+  15 visits [12, 19] and is at 0.72 after 100 visits (Mistral 12 and 0.89); the top heads' attention reaches halfway after
+  14 [13, 16] (in the other models the attention is later than the output).
+- **The top heads' OV scores are low** (median 0.44, all heads 0.15; Mistral 0.90) and 4 heads pass 03's thresholds.
+
+The Mistral columns of the Gemma notebook are partly stale: the notebook found Mistral's `agl_swap` summary from before
+the Phase 3 re-analysis (diagonal advantage 0.158 instead of -0.005), so its branching diagonal advantage (0.035) and its
+verdict "AGL → options: no" for Mistral are wrong there. The Gemma values and the Mistral values used in this README
+(from the Llama and Qwen notebooks, which had the re-analysis attached) are not affected. Attach the Phase 3
+re-analysis output *before* the older Phase 3 output when starting a session.
+
+### Summary across the four models
+| | Mistral-7B-v0.3 | Llama-3.1-8B | Qwen2.5-7B | Gemma-2-9B |
+|---|---|---|---|---|
+| Layers x heads; top heads | 32 x 32; 16 | 32 x 32; 16 | 28 x 28; 12 | 42 x 16; 11 |
+| Learning score (renorm.), agl / srtt / agl_swap / reber / N&B / regbench_2 | 0.77 / 1.00 / 0.88 / 0.96 / 1.00 / 0.82 | 0.82 / 1.00 / 0.87 / 0.98 / 1.00 / 0.83 | 0.83 / 1.00 / 0.87 / 0.95 / 0.99 / 0.88 | 0.62 / 1.00 / 0.79 / 0.95 / 1.00 / 0.77 |
+| Jump layer (relative depth) | 19 (0.59) | 16–32, varies | 23 (0.82) | 29 (0.69); agl_swap 1 |
+| Heads passing both thresholds | 8 | 2 | 5 | 4 |
+| Top heads: median relative depth (range) | 0.69 (0.41–1.00) | 0.75 (0.19–0.97) | 0.82 (0.79–0.96) | 0.69 (0.19–0.88) |
+| Top heads: median OV score | 0.90 | 0.56 | 0.76 | 0.44 |
+| Share of learning lost, top (random) | 0.44 (0.00) | 0.39 (0.03) | 0.32 (0.02) | 0.30 (0.01) |
+| Selectivity, top (random) | 2.59 (0.54) | 2.36 (0.54) | 3.03 (0.90) | 3.31 (0.63) |
+| Diagonal advantage, deterministic: top (random) | 0.90 (0.22) | 0.93 (0.30) | 0.96 (0.72) | 0.86 (0.34) |
+| Diagonal advantage, branching: top (random) | -0.006 (-0.004) | -0.004 (-0.004) | -0.004 (-0.004) | -0.004 (-0.004) |
+| Swap: visits until the output is halfway (attention) | 12 (18) | 9 (13) | 11 (15) | 15 (14) |
+
+**Are the main findings specific to Mistral?** Mostly not:
+- **Hold in all four models:** the grammars are learned in context (the deterministic ones perfectly, the branching ones
+  62–98% of the way from the random-word baseline to the theoretical bound); a small set of heads (1.5% of all heads, found with the same rule) carries a large part of
+  the learning in the branching grammars, while layer-matched random heads do not; the top heads read the exact next
+  word in the deterministic grammars and the state's options in the branching ones (diagonal advantage about 0);
+  after the swap the output follows the new probabilities like a recency counter over a few tens of visits, not like an
+  ideal counter.
+- **Do not transfer as stated:** a lens jump at 0.59 of the depth (it is at 0.69–0.82 in Qwen and Gemma, and unstable in
+  Llama); it follows the layer of the best heads in Mistral, Qwen and Gemma. The heads are clean induction heads by 03's
+  thresholds only in Mistral (8) and less so elsewhere (2–5), and their OV scores are lower. The effect of switching the
+  top heads off on the deterministic grammars (30% of the learning in Mistral) is only 5% in Gemma. A graded
+  dose-response holds in Mistral, Llama and Qwen but not for AGL in Gemma.
 
 ## Model split over two GPUs
 With `device_map="auto"` the embedding, the layers, the final norm and `lm_head` can sit on different GPUs, and the
