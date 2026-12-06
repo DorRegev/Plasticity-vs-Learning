@@ -254,7 +254,7 @@ What differs:
 - **The jump is at another relative depth:** 0.82 against Mistral's 0.59. It sits right after the layer that holds the
   best heads (blocks 22–23 hold 8 of the top 12; in Mistral blocks 18–19 hold the best heads and the jump is at 19).
   So the jump follows the heads, not a fixed fraction of the depth. (In Llama the top heads are in blocks 15–16 and
-  30, and its jump moves between 16 and 32.) The top heads of all three models lie in the second half of the network.
+  30, and its jump moves between 16 and 32.) In all three models most of the top heads lie in the second half of the network.
 - **Random heads carry more of the exact word in Qwen:** the diagonal advantage of random heads in the deterministic
   grammars is 0.72 (Mistral 0.22–0.24, Llama 0.27–0.33), and random-head selectivity is higher too. The top heads are
   still better (0.96, selectivity 2.2–4.0), but "the top heads are the ones that read the word" is less specific
