@@ -113,6 +113,36 @@ The induction heads matter at every length; random heads change nothing. The per
 (`summary_table.csv`, `ablation_table.csv`, regressions) are in the executed notebook's outputs and in the saved cache
 files; they are not in the repository.
 
+## Start-phase variant (added): where do the extra passes come from?
+Short sequences and small vocabularies need more passes (see Results). One possible cause: the random start phase (400 random
+words of the same vocabulary) is contrary evidence, since every word there is followed by every other. The variant changes
+only that phase; the sequence, the words and the end phase are those of the main run (same seeds).
+
+| Condition | Start phase | P_random |
+|---|---|---|
+| A, same words | 400 random words of the sequence's vocabulary (the main run; its saved runs are reused, not recomputed) | first random phase, as before |
+| B, other words | 400 random words from *V* other words, disjoint from the vocabulary | 1/*V* |
+| C, none | no start phase: the stream begins with the sequence (2,800 tokens) | 1/*V* |
+
+Cells: *L* = 3, 5, 8, 20, 100 x *V* = 4, 16, 12 runs each, for B and C only (240 runs); no switch-off passes. For B and C the
+full-vocabulary measures are not reported (their P_random is not 1/*V*). In B the next word of a start-phase word is not a
+candidate, so those positions are not used.
+
+**Tests, so the results can say which held:**
+1. *If the contrary evidence in the start phase slows small vocabularies,* *V* = 4 should speed up in B and C toward *V* = 16:
+   the gap in cycles to 50% / 90% between *V* = 4 and *V* = 16 should shrink from A to B and C.
+2. *If short sequences need a fixed amount of repetition in any case* (about 15 tokens), the extra passes at *L* = 3-8 should
+   remain in B and C: tokens to 50% about constant across conditions, cycles still above 1.
+
+**How to run:** set `START_PHASE = "other"` (then `"none"`) in the settings and run all, once per value; smoke-test each value
+first (`SMOKE_TEST = True`; a few minutes plus model loading). Attach the dataset holding the main run's output
+(`sequence_length/`) so that A is found; the last part of the notebook then prints the comparison (per condition and cell:
+cycles and tokens to 50% and 90%, "reached" counts for the censoring, the learning score, and the two tests above) and
+saves `start_phase_comparison.csv`. Results go to `sequence_length_start_other/` and `sequence_length_start_none/`.
+The analysis code version is 2 (the main run's summaries are recomputed from its run files with unchanged numbers).
+
+**Status:** written and syntax-checked only; not run. Results: pending the Kaggle runs.
+
 ## Choices to know about
 - The probability of the correct word is used (not argmax accuracy), as in Phase 3.
 - For *L* ≤ *V* only *L* of the *V* words occur in the sequence; the others are candidates and appear in the random phases.
