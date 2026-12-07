@@ -4,9 +4,8 @@
 the sequence's structure: its length *L*, the size of its vocabulary *V*, or **k\***, the shortest context (in words)
 that fixes the next word uniquely?
 
-**Status:** the notebook is written and ready for Kaggle. **No results yet**: the GPU run is still to do. The design,
-the k\* computation, the analysis and the regressions were checked locally on synthetic runs (no model). The
-`SMOKE_TEST` below is what must be run on Kaggle first.
+**Status:** run on Kaggle (T4 x2); all 288 runs finished and all learned (P_final - P_random >= 0.10).
+The executed notebook is `code/sequence_length_kaggle_executed.ipynb`. See [Results](#results).
 
 **Notebook:** `code/sequence_length.ipynb`. It embeds `13_automata/code/automata_lib.py` unchanged (stream mapping,
 forward pass with the logit lens, head ablation, learning score, speed-curve tools), so it does not need the repository.
@@ -64,6 +63,55 @@ against k\*; the cells with *L* > *V* at different *V* are the clean test of *V*
 | `L###_V##/summary_L###_V##_*.pkl` | one cell's analysis (reused only if runs and analysis code are unchanged) |
 | `summary_table.csv`, `run_table.csv` | one row per cell / per run |
 | `regression_table.csv`, `ablation_table.csv`, `overview.png` | regression comparison, switch-off results, figure |
+
+## Results
+All 288 runs learned; the learning score is about 1.00 in every cell (0.998 at L = 3). First lens pass 17.5 s; whole run
+about 109 min expected.
+
+**Cycles to 50% / 90% (pooled crossing of the mean relative curve):**
+
+| L | to 50%, V = 4 / 8 / 16 | to 90%, V = 4 / 8 / 16 |
+|---|---|---|
+| 3 | 7 / 5 / 5 | 16 / 12 / 12 |
+| 5 | 5 / 4 / 3 | 10 / 8 / 7 |
+| 8 | 4 / 3 / 2 | 9 / 5 / 5 |
+| 12 | 3 / 2 / 2 | 6 / 4 / 3 |
+| 20 | 3 / 2 / 2 | 4 / 3 / 2 |
+| 35 | 2 / 1 / 1 | 3 / 2 / 2 |
+| 50 | 2 / 1 / 1 | 2 / 2 / 2 |
+| 100 | 1 / 1 / 1 | 2 / 2 / 2 |
+
+Cycles fall as L grows; at a fixed L a larger V is faster. In tokens the cost rises with L (at L = 3: 21 tokens to 50% at
+V = 4, 15 at V = 8 and 16). At V = 8 and 16, L = 3, 5 and 8 all have k\* = 1, yet their cycles still differ, so L matters
+at fixed k\*.
+
+**L, V or k\*** (leave-one-cell-out CV R², 95% CI over runs):
+
+| predictors | cycles to 50% | cycles to 90% | tokens to 50% | tokens to 90% |
+|---|---|---|---|---|
+| L | 0.74 [0.72, 0.77] | 0.76 [0.73, 0.78] | 0.76 | 0.65 |
+| V | -0.05 | -0.12 | -0.06 | -0.07 |
+| k\* | 0.17 [0.13, 0.21] | 0.23 [0.16, 0.28] | 0.70 [0.60, 0.77] | 0.60 |
+| L + V | **0.86** [0.84, 0.87] | **0.81** [0.77, 0.83] | 0.87 | 0.72 |
+| L + k\* | 0.81 | 0.79 | 0.83 | 0.70 |
+| V + k\* | 0.61 | 0.55 | 0.69 | 0.58 |
+| L + V + k\* | 0.85 | 0.80 | 0.87 | 0.71 |
+
+Speed follows L (inversely, in cycles) and V; k\* adds nothing to L + V. Caveats: k\* correlates about 0.83 with log L
+across cells, so its signal largely overlaps L's; and tokens contain log L by construction, which is why k\* alone looks
+good there. Judge the cycles columns.
+
+**Switch-off** (loss of learning score, pooled over V, 36 runs per L, mean [95% CI]):
+
+| L | top-16 off | random-16 off |
+|---|---|---|
+| 5 | 0.201 [0.162, 0.242] | 0.000 |
+| 20 | 0.304 [0.270, 0.336] | 0.000 |
+| 100 | 0.233 [0.210, 0.256] | 0.000 |
+
+The induction heads matter at every length; random heads change nothing. The per-cell tables
+(`summary_table.csv`, `ablation_table.csv`, regressions) are in the executed notebook's outputs and in the saved cache
+files; they are not in the repository.
 
 ## Choices to know about
 - The probability of the correct word is used (not argmax accuracy), as in Phase 3.
