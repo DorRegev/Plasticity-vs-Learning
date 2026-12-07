@@ -142,7 +142,38 @@ saves `start_phase_comparison.csv`. Results go to `sequence_length_start_other/`
 For a like-for-like comparison, A is also re-analysed from its saved runs with P_random = 1/*V* (analysis only; condition `same_1V`, summaries saved as `summary_*_p1V.pkl` next to the original ones, which are untouched). The comparison's pivots and the two tests use this version; its first table shows both A versions. Everywhere else in the notebook A keeps its original P_random (first random phase).
 The analysis code version is 2 (the main run's summaries are recomputed from its run files with unchanged numbers).
 
-**Status:** written and syntax-checked only; not run. Results: pending the Kaggle runs.
+**Status:** run on Kaggle for B and C (10 cells x 12 runs each; all 240 runs learned). Executed notebooks:
+`code/sequence_length_start_other_kaggle_executed.ipynb` (B) and `code/sequence_length_start_none_kaggle_executed.ipynb`
+(C; its last part shows the A/B/C comparison). The tables below use A re-analysed with P_random = 1/*V*.
+
+### Results (pooled crossing; cycles to 50% / 90%, then tokens to 50%)
+Columns L = 3, 5, 8, 20, 100.
+
+| | A (1/V), V = 4 | B, V = 4 | C, V = 4 | A (1/V), V = 16 | B, V = 16 | C, V = 16 |
+|---|---|---|---|---|---|---|
+| cycles to 50% | 7 / 5 / 4 / 3 / 1 | 2 / 2 / 2 / 1 / 1 | 1 / 2 / 2 / 1 / 1 | 5 / 3 / 2 / 2 / 1 | 2 / 1 / 1 / 1 / 1 | 1 / 1 / 1 / 1 / 1 |
+| cycles to 90% | 16 / 10 / 9 / 4 / 2 | 4 / 3 / 4 / 2 / 2 | 2 / 2 / 3 / 2 / 2 | 12 / 7 / 5 / 2 / 2 | 3 / 3 / 2 / 2 / 1 | 2 / 2 / 2 / 2 / 1 |
+| tokens to 50% | 21 / 25 / 32 / 60 / 100 | 6 / 10 / 16 / 20 / 100 | 3 / 10 / 16 / 20 / 100 | 15 / 15 / 16 / 40 / 100 | 6 / 5 / 8 / 20 / 100 | 3 / 5 / 8 / 20 / 100 |
+
+The learning score is about 1.00 in every cell and condition. Cycles are integers with a floor of 1 (the first repeat), so
+the resolution is coarse. Censoring: every run reached both levels ("runs learned" 12/12 in all cells).
+
+**Test 1: does V = 4 speed up toward V = 16 without the contrary evidence? Largely yes.** The gap in cycles to 50%
+(V = 4 minus V = 16) at L = 3, 5, 8, 20, 100 is 2 / 2 / 2 / 1 / 0 in A, and 0 / 1 / 1 / 0 / 0 in both B and C. At 90% it is
+4 / 3 / 4 / 2 / 0 in A, 1 / 0 / 2 / 0 / 1 in B and 0 / 0 / 1 / 0 / 1 in C. V = 4 at L = 3 drops from 7 cycles (A) to 2 (B)
+and 1 (C).
+
+**Test 2: do short sequences need a fixed amount of repetition (about 15 tokens)? No, mostly not.** Tokens to 50% at
+L = 3-8 fall from 15-32 in A to 5-16 in B and 3-16 in C, and only 1-2 passes remain. A small floor remains: about 2 passes
+to 90% at L = 3-8 even with no start phase, and 3 at L = 8, V = 4.
+
+**Reading:** most of the extra passes that short sequences and small vocabularies need in the main design are caused by
+the same-vocabulary random start phase (contrary evidence). Other words (B) already remove most of it; no start phase (C)
+removes slightly more. What remains is about one to two passes (one exposure is the minimum). B and C are alike, so it is
+the contrary evidence from the *same* words, not the mere presence of a preceding phase, that slows learning.
+Regressions in these 10 cells (B): cycles to 50% is not predicted by L, V or k\* (CV R2 at most 0.04); cycles to 90% is
+predicted best by L + k\* (0.66 against 0.44 for L alone), a weak and cautiously read hint that k\* matters once the
+start phase's evidence is gone.
 
 ## Choices to know about
 - The probability of the correct word is used (not argmax accuracy), as in Phase 3.
