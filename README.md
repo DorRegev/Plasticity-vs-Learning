@@ -6,17 +6,21 @@ examples in its prompt alone, with no weight updates. We reproduce that result, 
 model's 32 layers the learning becomes visible**, and how to read it out.
 
 ## Full report
-[`reports/2026-11-18_full_report_in_context_grammar_learning.pdf`](reports/2026-11-18_full_report_in_context_grammar_learning.pdf):
-all tests so far in one document (reproduction, logit lens, tuned lens, induction-head ablation, noise, head
-specialization, transition memory, continuation balance and induction-head stability), with conclusions, limitations
-and next steps. Earlier versions: [`2026-11-16`](reports/2026-11-16_full_report_in_context_grammar_learning.pdf)
+[`reports/2026-12-07_full_report_in_context_grammar_learning.pdf`](reports/2026-12-07_full_report_in_context_grammar_learning.pdf):
+all tests so far in one document (13 tests: reproduction, logit lens, tuned lens, induction-head ablation, noise, head
+specialization, transition memory, per-state reading, instructed copying, learning speed and chunks, thirteen grammars,
+other models, sequence length), with conclusions, limitations and next steps. Earlier versions:
+[`2026-11-18`](reports/2026-11-18_full_report_in_context_grammar_learning.pdf) (up to continuation balance and
+induction-head stability), [`2026-11-16`](reports/2026-11-16_full_report_in_context_grammar_learning.pdf)
 (up to transition memory), [`2026-11-09`](reports/2026-11-09_full_report_in_context_grammar_learning.pdf) (up to head
 specialization).
 
 ## Lab-meeting presentation
-[`reports/2026-11-18_lab_meeting_inside_in_context_grammar_learning.pptx`](reports/2026-11-18_lab_meeting_inside_in_context_grammar_learning.pptx):
-"Inside in-context grammar learning", 36 slides. It covers the paper and its reproduction, the metrics, tests 2–7 and
-the induction-head robustness check, and ends with a summary and open questions. The per-meeting reports are in each theme's `reports/`.
+[`reports/2026-12-07_lab_meeting_inside_in_context_grammar_learning.pptx`](reports/2026-12-07_lab_meeting_inside_in_context_grammar_learning.pptx):
+"Inside in-context grammar learning", 64 slides. It covers the paper and its reproduction, the metrics, tests 2-6 (where
+the learning appears, the induction heads, what each head reads), the work since the last talk (13 grammars, other models,
+recency, copying, human learning, sequence length), and ends with a summary and open questions. Earlier version (36
+slides): [`2026-11-18`](reports/2026-11-18_lab_meeting_inside_in_context_grammar_learning.pptx). The per-meeting reports are in each theme's `reports/`.
 
 ## Repository map
 
