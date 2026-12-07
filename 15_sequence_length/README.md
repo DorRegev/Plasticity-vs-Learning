@@ -139,6 +139,7 @@ first (`SMOKE_TEST = True`; a few minutes plus model loading). Attach the datase
 (`sequence_length/`) so that A is found; the last part of the notebook then prints the comparison (per condition and cell:
 cycles and tokens to 50% and 90%, "reached" counts for the censoring, the learning score, and the two tests above) and
 saves `start_phase_comparison.csv`. Results go to `sequence_length_start_other/` and `sequence_length_start_none/`.
+For a like-for-like comparison, A is also re-analysed from its saved runs with P_random = 1/*V* (analysis only; condition `same_1V`, summaries saved as `summary_*_p1V.pkl` next to the original ones, which are untouched). The comparison's pivots and the two tests use this version; its first table shows both A versions. Everywhere else in the notebook A keeps its original P_random (first random phase).
 The analysis code version is 2 (the main run's summaries are recomputed from its run files with unchanged numbers).
 
 **Status:** written and syntax-checked only; not run. Results: pending the Kaggle runs.
