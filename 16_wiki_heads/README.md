@@ -25,11 +25,12 @@ The pre-registration is a markdown cell at the top of the notebook, written befo
 - **Wikipedia source (changed from the first version):** the first version used the 60 test articles of WikiText-103 cut into windows, which gives the
   bootstrap only 60 independent units. Now: articles are streamed (`streaming=True`, shuffled with seed 0, buffer 10,000) from `wikimedia/wikipedia` `20231101.en`;
   every article whose title occurs in any WikiText-103 split (train, validation, test; titles read from the ` = Title = ` headings) is excluded; the first 500
-  articles with >= 1,024 tokens are kept, one document each: its first 1,024 tokens, from BOS (no mid-article windows). The selected texts (id, title, url, text) are saved in
+  articles with >= 1,400 Mistral tokens (so that they also have >= 1,024 under the Llama, Qwen and Gemma tokenizers; the per-model assertion stays) are kept, one document each: its first 1,024 tokens, from BOS (no mid-article windows).
+  An article that shares a 32-token window with the head-means text is **dropped and replaced from the stream**; the number dropped is printed and saved (`n_dropped_overlap` in `wiki_articles.json` and `data_info.json`). The selected texts (id, title, url, text) are saved in
   `plasticity_lens_cache/wiki_heads/wiki_articles.json`, above the model folders, so later sessions and other models read exactly the same articles
   (the smoke test has its own file under `wiki_heads_smoke/`). The change affects the data, not the hypotheses. Wikipedia text is CC BY-SA; the texts are used for evaluation only.
 - **Overlap check:** the head means were computed on the first 32 x 512 tokens of the WikiText-103 *train* split (03/14). The
-  notebook recomputes that text with the model's tokenizer and asserts that no evaluation document shares a 32-token window with it (the title exclusion makes this very likely; the assertion is the check).
+  notebook recomputes that text with the model's tokenizer and asserts that no evaluation document shares a 32-token window with it (selection already drops overlapping articles, so the final count must be zero; a model whose tokenizer finds an overlap in the cached texts fails the assertion).
 - **The positive control** uses data similar to what the heads were selected on (03: repeated random tokens), so it checks the method, not the claim.
 
 **Conditions:** none; top-16; 16 random layer-matched heads (5 draws, seeds 0-4); the heads passing 03's thresholds (14 in Mistral);
@@ -81,5 +82,5 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
 - LAMBADA: a passage is skipped if the tokens of the context are not a prefix of the tokens of the whole text (count reported in `data_info.json`).
 - The code dataset's files may overlap Mistral's pre-training data; we cannot check that.
 - Mean ablation uses Wikipedia means (as everywhere in this repository); code and random tokens are therefore a slightly different distribution from the one the means come from.
-- Title matching is by exact title after restoring WikiText's ` @-@ ` style tokens; an article renamed between the WikiText-103 dump (2016) and 2023 could pass the title filter. The 32-token overlap assertion is what guards against shared text.
+- Title matching is by exact title after restoring WikiText's ` @-@ ` style tokens; an article renamed between the WikiText-103 dump (2016) and 2023 could pass the title filter. The 32-token overlap drop (and the final assertion) is what guards against shared text.
 - The first run needs internet to stream Wikipedia (a few minutes); the cache makes it a one-off.
