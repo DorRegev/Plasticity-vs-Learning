@@ -17,16 +17,19 @@ The pre-registration is a markdown cell at the top of the notebook, written befo
 **Data** (each document is evaluated on its own, from BOS, no cross-document context; BOS + 1,024 text tokens, loss on the 1,024 text tokens):
 | Dataset | Content | Bootstrap unit |
 |---|---|---|
-| Wikipedia | WikiText-103 **test**, windows of 1,024 consecutive tokens of the articles, up to 500 | the article |
+| Wikipedia | 500 articles streamed from the full English Wikipedia (`wikimedia/wikipedia`, `20231101.en`), first 1,024 tokens of each | the article |
 | Code | ~300 Python files, `codeparrot/codeparrot-clean-valid`, first 1,024 tokens, permissive licences only (MIT, Apache-2.0, BSD-2/3, ISC, Unlicense, CC0), not auto-generated, no duplicates; evaluation only, not redistributed | the file |
 | Positive control | 100 sequences of 200 random tokens (ids 1,000-20,000), each shown twice (BOS + 400 tokens) | the sequence |
 | LAMBADA | `EleutherAI/lambada_openai` (en), whole last word greedy (all its tokens) and its log-probability | the passage |
 
-- **Deviation from the brief, Wikipedia:** WikiText-103's test split has only 60 articles, so ~500 whole articles of
-  >= 1,024 tokens do not exist. A document is a window of 1,024 consecutive tokens of an article (first windows of all
-  articles, then second windows, ...). Later windows start mid-article, from BOS. The bootstrap is over articles, not windows.
+- **Wikipedia source (changed from the first version):** the first version used the 60 test articles of WikiText-103 cut into windows, which gives the
+  bootstrap only 60 independent units. Now: articles are streamed (`streaming=True`, shuffled with seed 0, buffer 10,000) from `wikimedia/wikipedia` `20231101.en`;
+  every article whose title occurs in any WikiText-103 split (train, validation, test; titles read from the ` = Title = ` headings) is excluded; the first 500
+  articles with >= 1,024 tokens are kept, one document each: its first 1,024 tokens, from BOS (no mid-article windows). The selected texts (id, title, url, text) are saved in
+  `plasticity_lens_cache/wiki_heads/wiki_articles.json`, above the model folders, so later sessions and other models read exactly the same articles
+  (the smoke test has its own file under `wiki_heads_smoke/`). The change affects the data, not the hypotheses. Wikipedia text is CC BY-SA; the texts are used for evaluation only.
 - **Overlap check:** the head means were computed on the first 32 x 512 tokens of the WikiText-103 *train* split (03/14). The
-  notebook recomputes that text with the model's tokenizer and asserts that no evaluation document shares a 32-token window with it.
+  notebook recomputes that text with the model's tokenizer and asserts that no evaluation document shares a 32-token window with it (the title exclusion makes this very likely; the assertion is the check).
 - **The positive control** uses data similar to what the heads were selected on (03: repeated random tokens), so it checks the method, not the claim.
 
 **Conditions:** none; top-16; 16 random layer-matched heads (5 draws, seeds 0-4); the heads passing 03's thresholds (14 in Mistral);
@@ -70,7 +73,7 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
    16/1024 (k rounded half up); not tested yet (lower `BATCH_DOCS` for Gemma's large vocabulary).
 
 ## Files written (`plasticity_lens_cache/wiki_heads/<model>/`)
-Per-token losses and LAMBADA results, `conditions.json` (every head set), `data/` (token ids, article / file ids, licences, token strings, `data_info.json`), and
+`../wiki_articles.json` (the fixed article texts), per-token losses and LAMBADA results, `conditions.json` (every head set), `data/` (token ids, article titles / file ids, licences, token strings, `data_info.json`), and
 `overall_*.csv`, `group_by_position_*.csv` (also for all conditions), `positive_control.csv`, `lambada.csv`, `hurt_most.csv`, `comparison_with_phase3.csv`, `overview.png`.
 
 ## Caveats
@@ -78,3 +81,5 @@ Per-token losses and LAMBADA results, `conditions.json` (every head set), `data/
 - LAMBADA: a passage is skipped if the tokens of the context are not a prefix of the tokens of the whole text (count reported in `data_info.json`).
 - The code dataset's files may overlap Mistral's pre-training data; we cannot check that.
 - Mean ablation uses Wikipedia means (as everywhere in this repository); code and random tokens are therefore a slightly different distribution from the one the means come from.
+- Title matching is by exact title after restoring WikiText's ` @-@ ` style tokens; an article renamed between the WikiText-103 dump (2016) and 2023 could pass the title filter. The 32-token overlap assertion is what guards against shared text.
+- The first run needs internet to stream Wikipedia (a few minutes); the cache makes it a one-off.
