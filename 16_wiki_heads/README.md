@@ -5,9 +5,9 @@ ablation, as in `13_automata` and `14_other_models`); 16 random layer-matched he
 found that Wikipedia loss rises only 0.8% with the top 16 off, and the in-context-learning (ICL) score was too noisy to
 read. What role do the same heads play in ordinary next-token prediction?
 
-**Status:** the notebook is written and the analysis part was checked on CPU with synthetic data (torch stubbed). The parts
-that need the model (model loading, data building from Hugging Face, the forward passes, LAMBADA decoding) have **not been
-run**. No results yet; run `SMOKE_TEST = True` on Kaggle first.
+**Status:** the notebook has been run in full on Kaggle (Mistral-7B-v0.3, 8-bit, T4 x2; all 13 conditions; about 34 min by the notebook's own timer; the "expected total ~402 min" printed after the first pass was ~10x too high).
+The executed notebook is `code/wiki_heads_mistral_kaggle_executed.ipynb`. **One data problem is open:** the title exclusion of Wikipedia articles that are in WikiText-103 removed 0 of 7,975 streamed articles
+(about 30 expected). The filter was rewritten afterwards (see "Title filter" below) and its effect on the evaluated articles has **not yet been measured**; the numbers below are for the 500 articles of the run. Llama, Qwen and Gemma are not run.
 
 **Notebook:** `code/wiki_heads.ipynb`. It embeds `13_automata/code/automata_lib.py` and `14_other_models/code/models_lib.py`
 unchanged (head ablation, `Arch`, head ranking, layer-matched random sets, head means), so it does not need the repository.
@@ -33,9 +33,14 @@ The pre-registration is a markdown cell at the top of the notebook, written befo
   notebook recomputes that text with the model's tokenizer and asserts that no evaluation document shares a 32-token window with it (selection already drops overlapping articles, so the final count must be zero; a model whose tokenizer finds an overlap in the cached texts fails the assertion).
 - **The positive control** uses data similar to what the heads were selected on (03: repeated random tokens), so it checks the method, not the claim.
 
-**Conditions:** none; top-16; 16 random layer-matched heads (5 draws, seeds 0-4); the heads passing 03's thresholds (14 in Mistral);
+**Conditions:** none; top-16; 16 random layer-matched heads (5 draws, seeds 0-4); the heads passing 03's thresholds (8 in Mistral);
 block 18 (the top-16 heads in block 18, 4); top-k for k = 3, 6, 12, 32 (same ranking). The head sets come from 03's saved scores
 (the notebook checks that they reproduce the top-16 of every earlier notebook).
+
+**Head sets.** *Top-k:* the ranking by prefix-matching score x max(copying score, 0) of 03 (rank-based copying score); top-16 = the main set. *Threshold set (this notebook, as in 03 and 14):* every head with
+prefix score >= 0.3 **and** (rank-based) copying score >= 0.7 in 03's scores: **8 heads in Mistral** (03 README, 14 README). *Not the same as notebook 12's "threshold set (08)"*: that is Olsson's
+definition from 08 (prefix >= 0.3 and OV copying > 0) with **14 heads** (08 README). The pre-registration cell wrongly says "14 in Mistral" for the threshold heads (it mixed up the two sets); it is left unchanged, and the executed run used the 8-head set
+(the notebook prints `threshold heads: 8`). *Block 18:* the top-16 heads in block 18 (4). *Random:* 16 layer-matched heads, drawn from outside the top-32 and the threshold set.
 
 **Token groups** (model tokens; position p = 1..1,024):
 - *copyable:* the previous token occurred earlier and was followed by this same token at least once; split into common / rare by unigram frequency
@@ -77,6 +82,14 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
 `../wiki_articles.json` (the fixed article texts), per-token losses and LAMBADA results, `conditions.json` (every head set), `data/` (token ids, article titles / file ids, licences, token strings, `data_info.json`), and
 `overall_*.csv`, `group_by_position_*.csv` (also for all conditions), `positive_control.csv`, `lambada.csv`, `hurt_most.csv`, `comparison_with_phase3.csv`, `overview.png`.
 
+## Title filter
+The first full run printed "0 excluded by WikiText-103 title" among 7,975 streamed articles; about 30 were expected, so the filter did not work as intended (cause not established: this environment cannot reach Hugging Face to reproduce it).
+The notebook now (a) reads the titles with a more tolerant pattern and asserts that at least 25,000 were read (WikiText-103 has about 28,600 articles), (b) matches titles by a loose key (lower case, letters and digits only),
+(c) asserts that the stream hits some titles if more than 2,000 articles were streamed, and (d) has a new analysis section 0 that applies the fixed filter to the evaluated articles, saves `wiki_title_check.json` (n_wikitext_titles, how many of the 500 evaluated
+articles match, their titles), prints the main Wikipedia numbers with and without those articles, and, with `DROP_WIKITEXT_TITLES = True`, removes them from every later table. Run it on Kaggle with `RUN_MODEL = False` (needs internet for the titles, once).
+**Result of that check: not yet available** (the per-token results are on Kaggle, not in this repository). The 32-token overlap check against the head-means text passed (0 documents) and is independent of the titles.
+A fresh run with the fixed filter would select partly different articles than the executed run (the cached 500 are reused otherwise).
+
 ## Caveats
 - The ICL score is a difference of two noisy window means; the share lost is a ratio of two such numbers, so its CI can be wide when the ICL score itself is small (as in the earlier check).
 - LAMBADA: a passage is skipped if the tokens of the context are not a prefix of the tokens of the whole text (count reported in `data_info.json`).
@@ -84,3 +97,49 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
 - Mean ablation uses Wikipedia means (as everywhere in this repository); code and random tokens are therefore a slightly different distribution from the one the means come from.
 - Title matching is by exact title after restoring WikiText's ` @-@ ` style tokens; an article renamed between the WikiText-103 dump (2016) and 2023 could pass the title filter. The 32-token overlap drop (and the final assertion) is what guards against shared text.
 - The first run needs internet to stream Wikipedia (a few minutes); the cache makes it a one-off.
+
+## Results (Mistral-7B-v0.3, one full run; 500 Wikipedia articles, 300 code files, 100 random sequences, 5,153 LAMBADA passages)
+Changes are top-16 off minus none, in nats per token, with 95% CIs from a bootstrap over articles / files / sequences / passages. Random-16 = mean of 5 draws. Mean token loss with nothing off: Wikipedia 1.703, code 0.836.
+
+| | Wikipedia | Python code |
+|---|---|---|
+| Overall change, top-16 | +0.0192 [+0.0179, +0.0207] (+1.13%) | +0.0396 [+0.0373, +0.0418] (+4.7%) |
+| Overall change, random-16 | +0.0110 [+0.0107, +0.0114] (+0.65%) | +0.0077 [+0.0073, +0.0082] (+0.93%) |
+| Copyable tokens, top-16 / random-16 | +0.0705 / +0.0017 | +0.0799 / (random-16: see the notebook) |
+| of which rare / common, top-16 | +0.182 / +0.050 | +0.110 / +0.045 |
+| Seen, other context, top-16 / random-16 | +0.0202 / +0.0121 | +0.0237 |
+| New tokens, top-16 / random-16 | **-0.0163** / +0.0165 | -0.0223 |
+| ICL score (pre-registered measure), none | about **-0.17** (negative) | about +0.34 |
+| Share of the in-context gain lost, top-16 (random-16) | **unusable** (-0.048 [-0.099, -0.020]; random +0.092) | 0.048 [0.019, 0.088] (random -0.008) |
+
+| Dose-response | Wikipedia loss change (nats) | positive control: share of repetition gain lost | LAMBADA accuracy change (points) |
+|---|---|---|---|
+| top-3 | +0.0013 | 2.0% | -0.3 points |
+| top-6 | +0.0054 | 7.3% | -4.0 |
+| top-12 | +0.0146 | 13.9% | -8.2 |
+| **top-16** | +0.0192 | **36.8%** [36.3, 37.4] | **-9.3** [-10.2, -8.5] (75.1% -> 65.7%; mean log-prob -0.40) |
+| top-32 | +0.0677 | 64.5% | -25.7 |
+| threshold set (8 heads) | +0.0097 | 10.6% | -5.2 |
+| block 18 (4 heads) | +0.0017 | 3.6% | -0.2 |
+| random-16 | +0.0110 | -0.1% | -0.5 |
+
+(The middle column is the share of the repetition gain lost, the closest counterpart of the grammar learning-score shares; with the top-16 off the second-copy loss goes from 0.185 to 4.527 nats.)
+
+**Comparison with the grammar shares (phase 3: 28-69%).** The pre-registered ICL-based share cannot be used on Wikipedia: the ICL score is negative even with nothing ablated (the loss at tokens 481-520 is *higher* than at 31-70), so the share of an
+in-context gain that does not exist is meaningless. On code it is 5% (2-9%), far below the grammar shares. For the comparison we use instead the positive control (**37%** of the repetition gain lost with the top-16 off, within the range of the grammar shares, though the
+heads were selected on similar data, so this checks the method) and the token-group changes: the loss rise is on copyable tokens (+0.0705 nats on a baseline of 0.559, i.e. +13%; rare tokens +0.182 on 0.489, i.e. +37%), while the average token changes by +0.019 nats (+1.1%).
+Nothing here replaces the pre-registered measure; a copy-based in-context measure ("exploratory, defined after seeing the results") has not been added.
+
+The 30 tokens hurt most by the top-16 off (Wikipedia and code) are almost all rare copyable word pieces inside a name or identifier that appeared earlier (loss from about 0-1.5 nats to 7-11 nats), for example a repeated surname or `@override_...` in code.
+
+### Where the results contradict the pre-registration
+1. **New tokens improve** with the top-16 off (Wikipedia -0.0163 [-0.0173, -0.0152], code -0.0223), instead of changing about 0. Random-16 makes them worse (+0.0165), so this is specific to the top heads.
+2. **Random-16 is not about 0 overall:** +0.0110 nats (+0.65%) on Wikipedia, 57% of the top-16 effect (+0.0192), and +0.93% on code. It is concentrated on seen-other-context and new tokens (+0.012, +0.017), not on copyable tokens (+0.0017). The top-16 minus random-16 difference is only about +0.008 nats on Wikipedia, and it comes from the copyable tokens.
+3. **Position:** the effect on copyable tokens does not grow with position. Wikipedia copyable: +0.088, +0.073, +0.067, +0.072 for positions 1-50, 51-200, 201-500, 501-1,024 (rare: +0.20, +0.18, +0.17, +0.19; common: +0.069, +0.054, +0.047, +0.050); code rare: +0.14, +0.15, +0.13, +0.097 (falling). The overall change grows with position (+0.009 to +0.023 on Wikipedia) only because the share of copyable tokens grows (6% to 32%).
+4. **Seen, other context** tokens rise by +0.020 (code +0.024) instead of about 0, though random-16 also changes them (+0.012).
+5. **ICL score on Wikipedia is negative** with nothing ablated, so the pre-registered share of the in-context gain lost is unusable there (above); the expectation "below 28%" cannot be tested on Wikipedia. On code the share is 5%, which is consistent with "below 28%" and "larger than Wikipedia" only in the sense that Wikipedia has no valid value.
+6. **Threshold set** (8 heads) is about **half** of the top-16 effect (Wikipedia +0.0097 vs +0.0192; LAMBADA -5.2 vs -9.3 points; second copy 10.6% vs 36.8%), not "close to the top-16". It has half as many heads and a different selection (rank-based copying >= 0.7); the pre-registration's "14 threshold heads" was a wrong count.
+7. **Block 18 alone** (4 heads) carries about **9%** of the Wikipedia top-16 effect (+0.0017 vs +0.0192) and about 10% of the second-copy loss (3.6% vs 36.8% of the repetition gain), not "a large part".
+8. **LAMBADA** accuracy falls by 9.3 points (75.1% to 65.7%), more than "modestly"; random-16 -0.5 points.
+
+Consistent with the pre-registration: the loss rise is concentrated on copyable tokens and is largest for rare copyable tokens; the overall rise is small on Wikipedia (+1.1%, close to the earlier +0.8%) and larger on code (+4.7%); the positive control rises strongly with top-16 and not with random-16; the effect grows monotonically with k.
