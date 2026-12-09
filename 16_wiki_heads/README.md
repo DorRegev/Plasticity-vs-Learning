@@ -6,8 +6,7 @@ found that Wikipedia loss rises only 0.8% with the top 16 off, and the in-contex
 read. What role do the same heads play in ordinary next-token prediction?
 
 **Status:** the notebook has been run in full on Kaggle (Mistral-7B-v0.3, 8-bit, T4 x2; all 13 conditions; about 34 min by the notebook's own timer; the "expected total ~402 min" printed after the first pass was ~10x too high).
-The executed notebook is `code/wiki_heads_mistral_kaggle_executed.ipynb`. **One data problem is open:** the title exclusion of Wikipedia articles that are in WikiText-103 removed 0 of 7,975 streamed articles
-(about 30 expected). The filter was rewritten afterwards (see "Title filter" below) and its effect on the evaluated articles has **not yet been measured**; the numbers below are for the 500 articles of the run. Llama, Qwen and Gemma are not run.
+The executed notebook is `code/wiki_heads_mistral_kaggle_executed.ipynb`. The title exclusion removed 0 of 7,975 streamed articles in that run (about 30 expected); this was checked afterwards (see "Title filter": **none of the 500 evaluated articles has a WikiText-103 title**, so the numbers below stand). Llama, Qwen and Gemma are not run.
 
 **Notebook:** `code/wiki_heads.ipynb`. It embeds `13_automata/code/automata_lib.py` and `14_other_models/code/models_lib.py`
 unchanged (head ablation, `Arch`, head ranking, layer-matched random sets, head means), so it does not need the repository.
@@ -87,7 +86,8 @@ The first full run printed "0 excluded by WikiText-103 title" among 7,975 stream
 The notebook now (a) reads the titles with a more tolerant pattern and asserts that at least 25,000 were read (WikiText-103 has about 28,600 articles), (b) matches titles by a loose key (lower case, letters and digits only),
 (c) asserts that the stream hits some titles if more than 2,000 articles were streamed, and (d) has a new analysis section 0 that applies the fixed filter to the evaluated articles, saves `wiki_title_check.json` (n_wikitext_titles, how many of the 500 evaluated
 articles match, their titles), prints the main Wikipedia numbers with and without those articles, and, with `DROP_WIKITEXT_TITLES = True`, removes them from every later table. Run it on Kaggle with `RUN_MODEL = False` (needs internet for the titles, once).
-**Result of that check: not yet available** (the per-token results are on Kaggle, not in this repository). The 32-token overlap check against the head-means text passed (0 documents) and is independent of the titles.
+**Result of that check** (analysis-only run on Kaggle, `code/wiki_heads_mistral_title_check_executed.ipynb`): 29,566 WikiText-103 titles read (28,980 distinct keys); **0 of the 500 evaluated articles match one**, so nothing was removed and all numbers below are unchanged; no GPU rerun was needed.
+The 32-token overlap check against the head-means text passed (0 documents) and is independent of the titles. **Still unexplained:** why the original stream hit no WikiText-103 title in 7,975 articles (about 30 expected for a uniform sample). The stream (shuffled with a small buffer) is probably not a uniform sample of Wikipedia; the new filter has not been tested on the stream itself, and its assertion (hits > 0 if more than 2,000 are streamed) would stop a fresh run that again finds none.
 A fresh run with the fixed filter would select partly different articles than the executed run (the cached 500 are reused otherwise).
 
 ## Caveats
