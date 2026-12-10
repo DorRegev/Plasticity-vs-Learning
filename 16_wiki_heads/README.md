@@ -74,7 +74,7 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
    It ends with "SMOKE TEST PASSED".
 3. `SMOKE_TEST = False`: all conditions. The notebook prints the measured time of the first pass and the expected total. Results are saved per
    chunk (`loss_<dataset>__<condition>__cNNN.npy`) and per LAMBADA condition, so a stopped session resumes; `CONDITIONS = [...]` runs a subset (for example to split the run over two sessions).
-4. `RUN_MODEL = False` re-does the whole analysis from the saved per-token results without loading the model.
+4. `RUN_MODEL = False` re-does the whole analysis from the saved per-token results without loading the model. On a session **without a GPU** (Colab/Kaggle CPU) also set `ANALYSIS_ONLY = True` in the first cell, otherwise it stops with "No GPU"; the saved results must be in the cache (attached dataset or Drive).
 5. `MODEL = "llama" / "qwen" / "gemma"` uses phase 4's head sets (`other_models/<model>/part1_heads_*.npz`, `head_means_*.npy`) with the top share
    16/1024 (k rounded half up); not tested yet (lower `BATCH_DOCS` for Gemma's large vocabulary).
 
