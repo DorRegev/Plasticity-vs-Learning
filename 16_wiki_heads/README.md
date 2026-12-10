@@ -80,7 +80,7 @@ Changes are paired by token (the same tokens in every condition). Random-16: the
 
 ## Files written (`plasticity_lens_cache/wiki_heads/<model>/`)
 `../wiki_articles.json` (the fixed article texts), per-token losses and LAMBADA results, `conditions.json` (every head set), `data/` (token ids, article titles / file ids, licences, token strings, `data_info.json`), and
-`overall_*.csv`, `group_by_position_*.csv` (also for all conditions), `positive_control.csv`, `lambada.csv`, `hurt_most.csv`, `comparison_with_phase3.csv`, `overview.png`.
+`overall_*.csv`, `group_by_position_*.csv` (also for all conditions), `positive_control.csv`, `lambada.csv`, `hurt_most.csv`, `comparison_with_phase3.csv`, `overview.png`, and (section 2b) `prob_correct_token.csv`, `wiki_prob_bars.png`, `wiki_prob_by_position.png`.
 
 ## Title filter
 The first full run printed "0 excluded by WikiText-103 title" among 7,975 streamed articles; about 30 were expected, so the filter did not work as intended (cause not established: this environment cannot reach Hugging Face to reproduce it).
@@ -143,3 +143,9 @@ The 30 tokens hurt most by the top-16 off (Wikipedia and code) are almost all ra
 8. **LAMBADA** accuracy falls by 9.3 points (75.1% to 65.7%), more than "modestly"; random-16 -0.5 points.
 
 Consistent with the pre-registration: the loss rise is concentrated on copyable tokens and is largest for rare copyable tokens; the overall rise is small on Wikipedia (+1.1%, close to the earlier +0.8%) and larger on code (+4.7%); the positive control rises strongly with top-16 and not with random-16; the effect grows monotonically with k.
+
+## Figure for a slide (section 2b, analysis only)
+Mean probability of the correct next token (mean over tokens of exp(-loss)) by token group (copyable rare, copyable common, seen other context, new) for Wikipedia and code:
+all heads on, top-16 off, random-16 off (mean of the 5 draws; the error bar of the random bars is the range of the draws' own means, the others are 95% CIs from resampling documents).
+`wiki_prob_bars.png` is the main figure; `wiki_prob_by_position.png` is the backup by position bin (lines, random-16 dashed). The numbers are printed and saved in `prob_correct_token.csv`.
+It reads the saved per-token losses, so it runs with `RUN_MODEL = False` (no GPU). Tested on synthetic data only; not yet run on the real files.
