@@ -149,3 +149,19 @@ Mean probability of the correct next token (mean over tokens of exp(-loss)) by t
 all heads on, top-16 off, random-16 off (mean of the 5 draws; the error bar of the random bars is the range of the draws' own means, the others are 95% CIs from resampling documents).
 `wiki_prob_bars.png` is the main figure; `wiki_prob_by_position.png` is the backup by position bin (lines, random-16 dashed). The numbers are printed and saved in `prob_correct_token.csv`.
 It reads the saved per-token losses, so it runs with `RUN_MODEL = False` (no GPU). Tested on synthetic data only; not yet run on the real files.
+
+## Copyable tokens: the first time versus the repeat (section 2c; exploratory, defined after the results)
+A question from the lab, **not part of the pre-registration**. Analysis only: it reads the saved per-token losses (`RUN_MODEL = False`, no GPU); tested on synthetic data only, not yet run on the real files.
+
+For every **copyable** token (rare and common together) at position p, q is the **first earlier position** where the same (previous token, token) pair occurred. **The lookback is all earlier tokens of the 1,024-token document**
+(no other limit). With probability = exp(-loss): `p_first` = the probability at q with all heads on (the token could not be copied yet); `p_repeat` = the probability at p with all heads on, top-16 off, and random-16 off (mean of the 5 draws);
+gain = `p_repeat` (all heads on) - `p_first`; share of the gain lost = (`p_repeat` all heads on - `p_repeat` with the heads off) / gain. Check: the probability at q with the top-16 off should barely differ from `p_first` (the notebook prints it).
+The group assignment uses `p_first` with all heads on only.
+
+Groups, in this order in the tables, the figures and here: (1) **old**: copyable rare / common by frequency (rare = outside the 5,000 most frequent tokens); (2) **new**, fixed in advance: surprising = `p_first` < 0.1, predictable = `p_first` >= 0.1;
+(3) **four fine bins** of `p_first`: < 0.01, 0.01-0.1, 0.1-0.5, >= 0.5; (4) the **cross-table** old x new (token counts and shares, and how often the two definitions disagree: rare but predictable, common but surprising);
+(5) the **distance** p - q (median, quartiles) per group. Per dataset (Wikipedia, code) and group: number of tokens, mean `p_first`, mean `p_repeat` under the three conditions, the gain, the share of the gain lost with top-16 off and random-16 off,
+95% CIs by resampling documents (ratio of sums over documents). The share of the gain lost is unstable where the gain is near 0 (for example the predictable and the `p_first` >= 0.5 groups, where the first-time probability is already high): read it with its CI.
+
+Figures (large fonts; bars = `p_first`, then `p_repeat` with all heads on, top-16 off, random-16 off; error bars = 95% CI over documents, for random-16 the range of the 5 draws): `wiki_copy_gain_old_vs_new.png` (old and new groups side by side, Wikipedia and code panels)
+and `wiki_copy_gain_fine.png` (the four fine bins). Files: `copy_gain_by_group.csv` (all numbers with CIs, the draws' range and the distance quartiles), `copy_gain_crosstab.csv`.
