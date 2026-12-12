@@ -18,7 +18,7 @@ specialization).
 
 ## Lab-meeting presentation
 [`reports/2026-12-09_lab_meeting_inside_in_context_grammar_learning.pptx`](reports/2026-12-09_lab_meeting_inside_in_context_grammar_learning.pptx):
-"Inside in-context grammar learning", 74 slides. It covers the paper and its reproduction, the metrics, tests 2-6 (where
+"Inside in-context grammar learning", 75 slides. It covers the paper and its reproduction, the metrics, tests 2-6 (where
 the learning appears, the induction heads, what each head reads), the work since the last talk (13 grammars, other models,
 recency, copying, human learning, sequence length, the heads in ordinary text), and ends with a summary and open questions. Earlier versions: [`2026-12-07`](reports/2026-12-07_lab_meeting_inside_in_context_grammar_learning.pptx) (70 slides), [`2026-11-18`](reports/2026-11-18_lab_meeting_inside_in_context_grammar_learning.pptx) (36 slides). The per-meeting reports are in each theme's `reports/`.
 

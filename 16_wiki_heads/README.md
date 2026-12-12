@@ -165,3 +165,35 @@ Groups, in this order in the tables, the figures and here: (1) **old**: copyable
 
 Figures (large fonts; bars = `p_first`, then `p_repeat` with all heads on, top-16 off, random-16 off; error bars = 95% CI over documents, for random-16 the range of the 5 draws): `wiki_copy_gain_old_vs_new.png` (old and new groups side by side, Wikipedia and code panels)
 and `wiki_copy_gain_fine.png` (the four fine bins). Files: `copy_gain_by_group.csv` (all numbers with CIs, the draws' range and the distance quartiles), `copy_gain_crosstab.csv`.
+
+### Results of the first-time-versus-repeat analysis (Mistral-7B-v0.3, Kaggle run; exploratory, defined after the results)
+Executed notebook: `code/wiki_heads_mistral_copy_gain_executed.ipynb`; figures: `results/wiki_copy_gain_old_vs_new.png`, `results/wiki_copy_gain_fine.png`. Mean probability of the correct token; gain = `p_repeat` - `p_first` (all heads on);
+share lost = share of the gain lost with the heads off. 95% CIs by resampling documents are in the notebook output (all shares below have CIs far narrower than the differences discussed, except where noted).
+
+| Wikipedia (136,108 copyable tokens) | tokens | `p_first` | `p_repeat` all on | top-16 off | random-16 off | gain | share lost, top-16 | share lost, random-16 |
+|---|---|---|---|---|---|---|---|---|
+| copyable, rare | 21,637 | 0.539 | 0.788 | 0.719 | 0.786 | 0.249 | 27.6% | 0.7% |
+| copyable, common | 114,471 | 0.592 | 0.730 | 0.706 | 0.729 | 0.139 | 17.3% | 0.8% |
+| surprising (`p_first` < 0.1) | 24,304 | 0.032 | 0.593 | 0.521 | 0.591 | 0.561 | 12.8% | 0.3% |
+| predictable (`p_first` >= 0.1) | 111,804 | 0.703 | 0.771 | 0.749 | 0.770 | 0.068 | 32.7% | 1.5% |
+| `p_first` < 0.01 | 9,172 | 0.003 | 0.678 | 0.586 | 0.676 | 0.675 | 13.5% | 0.3% |
+| 0.01 <= `p_first` < 0.1 | 15,132 | 0.050 | 0.541 | 0.481 | 0.539 | 0.491 | 12.2% | 0.4% |
+| 0.1 <= `p_first` < 0.5 | 33,381 | 0.283 | 0.587 | 0.554 | 0.586 | 0.304 | 11.1% | 0.5% |
+| `p_first` >= 0.5 | 78,423 | 0.882 | 0.850 | 0.832 | 0.849 | -0.032 | (-54%, not meaningful) | (-2.6%) |
+
+| Python code (151,077 copyable tokens) | tokens | `p_first` | `p_repeat` all on | top-16 off | random-16 off | share lost, top-16 | share lost, random-16 |
+|---|---|---|---|---|---|---|---|
+| copyable, rare | 81,078 | 0.627 | 0.891 | 0.836 | 0.890 | 21.0% | 0.6% |
+| copyable, common | 69,999 | 0.675 | 0.883 | 0.856 | 0.882 | 12.9% | 0.4% |
+| surprising | 23,830 | 0.027 | 0.786 | 0.663 | 0.784 | 16.3% | 0.3% |
+| predictable | 127,247 | 0.766 | 0.906 | 0.879 | 0.905 | 19.3% | 0.8% |
+| `p_first` < 0.01 / 0.01-0.1 / 0.1-0.5 | 10,134 / 13,696 / 26,747 | 0.003 / 0.045 / 0.282 | 0.791 / 0.783 / 0.810 | 0.637 / 0.682 / 0.756 | 0.789 / 0.781 / 0.809 | 19.5% / 13.7% / 10.2% | 0.3% each |
+| `p_first` >= 0.5 | 100,500 | 0.894 | 0.932 | 0.912 | 0.931 | 53.1% (gain only 0.038) | 2.8% |
+
+Reading:
+- **Surprising copyable tokens** (about 3% the first time) jump to 59% on Wikipedia (79% on code) at the repeat, and without the top-16 heads they still reach 52% (66% on code): these heads supply only about 13% (Wikipedia) to 16% (code) of the gain where the repeat helps most. The model has other ways to use an earlier occurrence.
+- The **share of the gain lost** is larger where the gain is small (predictable tokens, the `p_first` >= 0.5 bin). In absolute probability the top-16 removes 0.07 for surprising and for rare tokens, 0.02 for predictable and for common ones.
+- **The `p_first` >= 0.5 bin has a negative gain** (0.882 to 0.850). Grouping by `p_first` selects tokens on their first-time value, so part of every gain here is regression to the mean; only comparisons between conditions within a group are safe to read. Random-16 changes `p_repeat` by under 0.003 everywhere (draws' range under 0.01).
+- **Check:** with the top-16 off the first-time probability at q changes by at most 0.012 (rare tokens, Wikipedia; others under 0.005): the first occurrence is almost copy-free, not entirely (the token may have appeared in another context).
+- **The two definitions disagree** on 25.7% of copyable tokens on Wikipedia and 49.8% on code (rare but predictable, or common but surprising). On code, frequency says almost nothing about first-time surprise: rare tokens are 62% of the surprising and 52% of the predictable group. On Wikipedia 25% of rare and 17% of common copyable tokens are surprising.
+- **Distance p - q** (median [Q1, Q3]): Wikipedia 305 [117, 564], code 190 [62, 424] for all copyable tokens; about the same in every group (Wikipedia 275-312, code 155-202).
